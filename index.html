@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Studieplanner</title>
+<title>Toledo 2.0</title>
 <meta name="claude:search" content="Een studieplanner in widgets. Per vak hou je deadlines, notities, een planning en websites bij, met een overzicht op de startpagina.">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet">
 <style>
@@ -54,7 +54,7 @@ dialog label{display:block;margin:10px 0}
 </head>
 <body>
 <div class="wrap">
-<h1>Studieplanner</h1>
+<h1>Toledo 2.0</h1>
 <div class="meta" id="status" role="status">Je gegevens worden geladen…</div>
 <div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><button id="setbtn">Instellingen</button></div>
 <input id="q" type="search" placeholder="Zoek in vakken, taken, notities en websites" aria-label="Zoeken"><div id="res"></div>
@@ -275,7 +275,7 @@ addEventListener('hashchange',()=>{armed='';urlDraft='';render()});
 
 function local(){
  try{items=JSON.parse(localStorage.getItem('planner'))||{}}catch(e){}
- ready=true;status('Je gegevens worden alleen in deze browser bewaard.');render();
+ ready=true;status('Toledo voor en door studenten - We know what you want!.');render();
 }
 (async()=>{
  if(!window.claude?.use)return local();
