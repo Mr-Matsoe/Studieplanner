@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Studieplanner</title>
+<meta name="claude:search" content="Een studieplanner in widgets. Per vak hou je deadlines, notities, een planning en websites bij, met een overzicht op de startpagina.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9edf5;--card:#fff;--ink:#18213a;--soft:#5b6480;--line:#d5dbea;--acc:#3346c4;--on:#fff;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#11172a;--card:#1b2340;--ink:#e8ebf7;--soft:#a3abc9;--line:#303a60;--acc:#9aa8ff;--on:#11172a;--bad:#ff9d94}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#11172a;--card:#1b2340;--ink:#e8ebf7;--soft:#a3abc9;--line:#303a60;--acc:#9aa8ff;--on:#11172a;--bad:#ff9d94}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+.wrap{max-width:1060px;margin:auto;padding:20px 16px 50px}
+h1,h2{font-family:"Bricolage Grotesque",system-ui,sans-serif;margin:0;line-height:1.15}h1{font-size:2.1rem}h2{font-size:1.15rem}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px}
+.main{background:var(--acc);border-color:var(--acc);color:var(--on)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0;border-bottom:3px solid var(--line)}
+nav a{text-decoration:none;color:var(--ink);background:var(--card);padding:8px 14px;border-radius:10px 10px 0 0;border-top:5px solid var(--c,var(--acc))}
+nav a[aria-current]{background:var(--c,var(--acc));color:#fff}
+nav a[aria-current]:not([style]){color:var(--on)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px;align-items:start}
+section{background:var(--card);border-radius:16px;padding:16px;min-width:0}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.row{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}
+.row input{width:18px;height:18px;margin:2px 0}
+.body{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.meta,.empty{color:var(--soft);font-size:.86rem}.late{color:var(--bad);font-weight:600}
+.done b{text-decoration:line-through;color:var(--soft)}
+.icon{border:0;background:none;color:var(--soft);padding:2px 6px}
+.link{display:block;flex:1;min-width:0;overflow-wrap:anywhere;text-decoration:none;color:var(--ink);border:2px solid var(--c);border-radius:12px;padding:10px 12px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+input:not([type=checkbox]),textarea,select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+.nums{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:14px}.nums b{font:700 1.8rem "Bricolage Grotesque",sans-serif;display:block}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(430px,92vw)}
+dialog label{display:block;margin:10px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Studieplanner</h1>
+<div class="meta" id="status" role="status">Je gegevens worden geladen…</div>
+<nav id="tabs"></nav>
+<main id="view"></main>
+</div>
+<dialog id="dlg"><form id="form" method="dialog"><h2 id="dtitle"></h2><div id="fields"></div>
+<div class="bar"><button class="main" value="ok">Bewaren</button><button type="button" id="cancel">Annuleren</button></div></form></dialog>
+<script>
+const $=s=>document.querySelector(s);
+const COLORS=['#3346c4','#0f7b6c','#b0446b','#9a5b00','#6d3fb5','#1e6fa8'];
+let items={},col=null,ready=false,urlDraft='',armed='';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const all=t=>Object.values(items).filter(i=>i.type===t);
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const nice=d=>d?new Date(d+'T12:00').toLocaleDateString('nl-BE',{weekday:'short',day:'numeric',month:'short'}):'geen datum';
+const byDate=(a,b)=>((a.date||'9999')+(a.time||'')).localeCompare((b.date||'9999')+(b.time||''));
+const status=t=>$('#status').textContent=t;
+const vakId=()=>{const id=location.hash.slice(5);return items[id]?.type==='vak'?id:''};
+
+const FORMS={
+vak:['Vak',[['title','Naam van het vak']]],
+deadline:['Deadline',[['title','Wat moet je indienen?'],['date','Datum','date']]],
+plan:['Planning',[['title','Wat ga je doen?'],['date','Dag','date'],['time','Uur (optioneel)','time']]],
+note:['Notitie',[['title','Titel'],['text','Notitie','area']]],
+link:['Website',[['url','Link','url'],['title','Titel'],['text','Korte beschrijving','area']]]};
+
+function edit(type,id,preset={}){
+ const old=items[id]||preset,[name,fields]=FORMS[type];
+ $('#dtitle').textContent=name+(id?' aanpassen':' toevoegen');
+ $('#fields').innerHTML=fields.map(([k,l,t])=>`<label>${l}${t==='area'?`<textarea name="${k}" rows="4">${esc(old[k])}</textarea>`:`<input name="${k}" type="${t||'text'}" value="${esc(old[k])}" ${k==='title'||k==='url'||(k==='date')?'required':''}>`}</label>`).join('');
+ $('#form').onsubmit=()=>{
+  const data=Object.fromEntries(new FormData($('#form')));
+  if(type==='link'&&!/^https?:\/\//i.test(data.url))data.url='https://'+data.url;
+  const key=id||'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  save(key,{...items[id],type,vak:items[id]?.vak??vakId(),color:items[id]?.color??COLORS[all('vak').length%6],...data});
+  if(type==='link')urlDraft='';
+  if(type==='vak'&&!id)location.hash='vak-'+key;
+  render();
+ };
+ $('#dlg').showModal();
+}
+$('#cancel').onclick=()=>$('#dlg').close();
+
+async function save(id,val){
+ if(val)items[id]=val;else delete items[id];
+ render();
+ try{
+  if(col){const d=col.doc(id);await(val?d.set(val):d.delete())}
+  else localStorage.setItem('planner',JSON.stringify(items));
+ }catch(e){status('Bewaren is niet gelukt. Pas het item opnieuw aan om nog eens te proberen.')}
+}
+
+function row(i,showVak){
+ const v=showVak&&items[i.vak]?items[i.vak].title+', ':'';
+ const del=`<button class="icon" data-edit="${i.id}" aria-label="Aanpassen">✎</button><button class="icon" data-del="${i.id}" aria-label="Verwijderen">${armed===i.id?'Zeker?':'✕'}</button>`;
+ if(i.type==='link'){const url=/^https?:\/\//i.test(i.url)?i.url:'#';
+  return `<div class="row"><a class="link" style="--c:${items[i.vak]?.color||'var(--acc)'}" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><b>${esc(i.title)}</b><div class="meta">${esc(v)}${esc(i.text)}</div></a>${del}</div>`}
+ if(i.type==='note')return `<div class="row"><div class="body"><b>${esc(i.title)}</b><div>${esc(i.text)}</div><div class="meta">${esc(v.slice(0,-2))}</div></div>${del}</div>`;
+ const late=!i.done&&i.date<today();
+ return `<div class="row ${i.done?'done':''}"><input type="checkbox" data-check="${i.id}" ${i.done?'checked':''} aria-label="Klaar"><div class="body"><b>${esc(i.title)}</b><div class="meta ${late?'late':''}">${esc(v)}${nice(i.date)} ${esc(i.time)}${late?' (te laat)':''}</div></div>${del}</div>`;
+}
+function widget(title,type,list,empty,showVak,extra=''){
+ const add=showVak?'':type==='link'?'':`<button data-add="${type}">+ Toevoegen</button>`;
+ return `<section><header><h2>${title}</h2>${add}</header>${extra}${list.map(i=>row({...i,id:Object.keys(items).find(k=>items[k]===i)},showVak)).join('')||`<p class="empty">${empty}</p>`}</section>`;
+}
+
+function render(){
+ if(!ready)return;
+ const id=vakId(),vaks=all('vak');
+ const key=v=>Object.keys(items).find(k=>items[k]===v);
+ $('#tabs').innerHTML=`<a href="#home" ${id?'':'aria-current="page"'}>Home</a>`+vaks.map(v=>`<a href="#vak-${key(v)}" style="--c:${v.color}" ${key(v)===id?'aria-current="page"':''}>${esc(v.title)}</a>`).join('')+'<button data-add="vak">+ Nieuw vak</button>';
+ const mine=t=>all(t).filter(i=>!id||i.vak===id);
+ const open=l=>l.sort((a,b)=>(!!a.done-!!b.done)||byDate(a,b));
+ if(!id){
+  const dl=all('deadline').filter(i=>!i.done).sort(byDate);
+  const pl=all('plan').filter(i=>!i.done).sort(byDate);
+  $('#view').innerHTML=`<div class="nums"><div><b>${vaks.length}</b>vakken</div><div><b>${dl.length}</b>open deadlines</div><div><b>${dl.filter(i=>i.date<today()).length}</b>te laat</div><div><b>${pl.filter(i=>i.date===today()).length}</b>gepland vandaag</div></div>`+(vaks.length?`<div class="grid">${widget('Eerstvolgende deadlines','deadline',dl.slice(0,6),'Geen open deadlines.',true)}${widget('Planning','plan',pl.slice(0,6),'Niets gepland. Open een vak om iets in te plannen.',true)}${widget('Laatste notities','note',all('note').slice(-3).reverse(),'Nog geen notities.',true)}${widget('Websites','link',all('link'),'Nog geen websites.',true)}</div>`:'<section><h2>Begin met je eerste vak</h2><p>Daarna kan je er deadlines, notities, planning en websites in zetten.</p><button class="main" data-add="vak">+ Nieuw vak</button></section>');
+ }else{
+  const url=`<div class="bar"><input id="url" placeholder="Plak hier een link" aria-label="Link" value="${esc(urlDraft)}"><button class="main" id="urlbtn" ${urlDraft.trim()?'':'hidden'}>Geef titel en beschrijving</button></div>`;
+  $('#view').innerHTML=`<header><h2>${esc(items[id].title)}</h2><span><button data-edit="${id}">Naam aanpassen</button> <button data-del="${id}">${armed===id?'Zeker? Alles in dit vak verdwijnt':'Vak verwijderen'}</button></span></header><div class="grid">${widget('Deadlines','deadline',open(mine('deadline')),'Nog geen deadlines.')}${widget('Planning','plan',open(mine('plan')),'Plan je eerste studiemoment.')}${widget('Notities','note',mine('note'),'Nog geen notities.')}${widget('Websites','link',mine('link'),'Plak hierboven een link om ze te bewaren.',false,url)}</div>`;
+ }
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||!ready)return;
+ const{add,edit:ed,del}=b.dataset;
+ if(add)edit(add);
+ else if(ed)edit(items[ed].type,ed);
+ else if(b.id==='urlbtn')edit('link','',{url:urlDraft.trim()});
+ else if(del){
+  if(armed!==del){armed=del;render();return}
+  armed='';
+  if(items[del].type==='vak'){Object.keys(items).filter(k=>items[k].vak===del).forEach(k=>save(k));location.hash='home'}
+  save(del);
+ }
+});
+document.addEventListener('input',e=>{if(e.target.id==='url'){urlDraft=e.target.value;$('#urlbtn').hidden=!urlDraft.trim()}});
+document.addEventListener('change',e=>{const k=e.target.dataset.check;if(k)save(k,{...items[k],done:e.target.checked})});
+addEventListener('hashchange',()=>{armed='';urlDraft='';render()});
+
+function local(){
+ try{items=JSON.parse(localStorage.getItem('planner'))||{}}catch(e){}
+ ready=true;status('Je gegevens worden alleen in deze browser bewaard.');render();
+}
+(async()=>{
+ if(!window.claude?.use)return local();
+ const db=await window.claude.use('db'),user=await window.claude.use('user');
+ const uid=user&&await user.id();
+ if(!db||!uid)return local();
+ col=db.collection('data/users/'+uid);
+ const timer=setTimeout(()=>status('Laden duurt lang. Controleer je verbinding.'),10000);
+ col.onSnapshot(s=>{
+  clearTimeout(timer);
+  items=Object.fromEntries(s.docs.map(d=>[d.id,{...d.data()}]));
+  ready=true;status('');
+  if(!$('#dlg').open)render();
+ },()=>{clearTimeout(timer);status('Je gegevens konden niet geladen worden. Open de pagina opnieuw.')});
+})();
+</script>
+</body>
+</html>
