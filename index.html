@@ -10,6 +10,14 @@
 :root{color-scheme:light;--bg:#e9edf5;--card:#fff;--ink:#18213a;--soft:#5b6480;--line:#d5dbea;--acc:#3346c4;--on:#fff;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#11172a;--card:#1b2340;--ink:#e8ebf7;--soft:#a3abc9;--line:#303a60;--acc:#9aa8ff;--on:#11172a;--bad:#ff9d94}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#11172a;--card:#1b2340;--ink:#e8ebf7;--soft:#a3abc9;--line:#303a60;--acc:#9aa8ff;--on:#11172a;--bad:#ff9d94}
+input[type=color]{height:44px;padding:3px!important}
+:root[data-skin=licht]{color-scheme:light;--bg:#e9edf5;--card:#fff;--ink:#18213a;--soft:#5b6480;--line:#d5dbea;--acc:#3346c4;--on:#fff;--bad:#b3261e}
+:root[data-skin=donker]{color-scheme:dark;--bg:#11172a;--card:#1b2340;--ink:#e8ebf7;--soft:#a3abc9;--line:#303a60;--acc:#9aa8ff;--on:#11172a;--bad:#ff9d94}
+:root[data-skin=roze]{color-scheme:light;--bg:#fbe4ee;--card:#fff;--ink:#3d1229;--soft:#81526a;--line:#f0c4d8;--acc:#b52a6c;--on:#fff;--bad:#b3261e}
+:root[data-skin=bos]{color-scheme:dark;--bg:#12231c;--card:#1b3228;--ink:#e6f2ea;--soft:#9fbcac;--line:#31503f;--acc:#8fd6a5;--on:#12231c;--bad:#ff9d94}
+:root[data-skin=oceaan]{color-scheme:light;--bg:#d9eef2;--card:#fbfeff;--ink:#0b2f3a;--soft:#466a74;--line:#b9dce3;--acc:#08697d;--on:#fff;--bad:#b3261e}
+.btn{display:inline-block;text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;background:var(--card);color:var(--ink)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}.cal button{padding:5px 0;border-color:transparent}.cal .has{border-color:var(--acc);font-weight:700}.cal .sel{background:var(--acc);color:var(--on)}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0)}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
 .wrap{max-width:1060px;margin:auto;padding:20px 16px 50px}
@@ -20,7 +28,7 @@ button{cursor:pointer;border:1px solid var(--line);background:var(--card);border
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 nav{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0;border-bottom:3px solid var(--line)}
 nav a{text-decoration:none;color:var(--ink);background:var(--card);padding:8px 14px;border-radius:10px 10px 0 0;border-top:5px solid var(--c,var(--acc))}
-nav a[aria-current]{background:var(--c,var(--acc));color:#fff}
+nav a[aria-current]{background:var(--c,var(--acc));color:var(--t,#fff)}
 nav a[aria-current]:not([style]){color:var(--on)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px;align-items:start}
 section{background:var(--card);border-radius:16px;padding:16px;min-width:0}
@@ -43,11 +51,13 @@ dialog label{display:block;margin:10px 0}
 <div class="wrap">
 <h1>Studieplanner</h1>
 <div class="meta" id="status" role="status">Je gegevens worden geladen…</div>
+<div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><button id="setbtn">Instellingen</button></div>
 <nav id="tabs"></nav>
 <main id="view"></main>
 </div>
 <dialog id="dlg"><form id="form" method="dialog"><h2 id="dtitle"></h2><div id="fields"></div>
 <div class="bar"><button class="main" value="ok">Bewaren</button><button type="button" id="cancel">Annuleren</button></div></form></dialog>
+<dialog id="set"></dialog>
 <script>
 const $=s=>document.querySelector(s);
 const COLORS=['#3346c4','#0f7b6c','#b0446b','#9a5b00','#6d3fb5','#1e6fa8'];
@@ -61,13 +71,14 @@ const status=t=>$('#status').textContent=t;
 const vakId=()=>{const id=location.hash.slice(5);return items[id]?.type==='vak'?id:''};
 
 const FORMS={
-vak:['Vak',[['title','Naam van het vak']]],
+vak:['Vak',[['title','Naam van het vak'],['color','Kleur','color']]],
 deadline:['Deadline',[['title','Wat moet je indienen?'],['date','Datum','date']]],
 plan:['Planning',[['title','Wat ga je doen?'],['date','Dag','date'],['time','Uur (optioneel)','time']]],
 note:['Notitie',[['title','Titel'],['text','Notitie','area']]],
 link:['Website',[['url','Link','url'],['title','Titel'],['text','Korte beschrijving','area']]]};
 
 function edit(type,id,preset={}){
+ if(type==='vak'&&!id)preset={color:COLORS[all('vak').length%6]};
  const old=items[id]||preset,[name,fields]=FORMS[type];
  $('#dtitle').textContent=name+(id?' aanpassen':' toevoegen');
  $('#fields').innerHTML=fields.map(([k,l,t])=>`<label>${l}${t==='area'?`<textarea name="${k}" rows="4">${esc(old[k])}</textarea>`:`<input name="${k}" type="${t||'text'}" value="${esc(old[k])}" ${k==='title'||k==='url'||(k==='date')?'required':''}>`}</label>`).join('');
@@ -107,26 +118,87 @@ function widget(title,type,list,empty,showVak,extra=''){
  return `<section><header><h2>${title}</h2>${add}</header>${extra}${list.map(i=>row({...i,id:Object.keys(items).find(k=>items[k]===i)},showVak)).join('')||`<p class="empty">${empty}</p>`}</section>`;
 }
 
+const NAMES={deadline:'Deadlines',plan:'Planning',note:'Notities',link:'Websites',agenda:'Agenda',weer:'Weer',route:'Routeplanner'};
+const THEMES={auto:'Automatisch',licht:'Licht',donker:'Donker',roze:'Roze',bos:'Bos',oceaan:'Oceaan'};
+const cfg=()=>({theme:'auto',city:'Leuven',widgets:Object.keys(NAMES),...items.settings});
+const setCfg=c=>save('settings',{...cfg(),...c,type:'settings'});
+const textOn=h=>{const n=parseInt(String(h).slice(1),16);return((n>>16)*.3+((n>>8)&255)*.59+(n&255)*.11)>150?'#111':'#fff'};
+let month=today().slice(0,7),day=today(),from='',to='',weather={};
+const box=(t,h)=>`<section><header><h2>${t}</h2></header>${h}</section>`;
+const out=(u,t)=>`<a class="btn" href="${u}" target="_blank" rel="noopener">${t}</a>`;
+
+function agenda(){
+ const [y,m]=month.split('-').map(Number),first=(new Date(y,m-1,1).getDay()+6)%7,n=new Date(y,m,0).getDate();
+ const ev=[...all('deadline'),...all('plan')];
+ let h=['ma','di','wo','do','vr','za','zo'].map(d=>`<span class="meta">${d}</span>`).join('')+'<span></span>'.repeat(first);
+ for(let d=1;d<=n;d++){const k=month+'-'+String(d).padStart(2,'0');h+=`<button data-day="${k}" class="${ev.some(e=>e.date===k)?'has':''} ${k===day?'sel':''}">${d}</button>`}
+ const list=ev.filter(e=>e.date===day).sort(byDate).map(e=>`<div class="row"><div class="body"><b>${esc(e.title)}</b><div class="meta">${NAMES[e.type]} ${esc(e.time)} ${esc(items[e.vak]?.title)}</div></div></div>`).join('');
+ return box('Agenda',`<div class="bar"><button data-month="-1" aria-label="Vorige maand">‹</button><b>${new Date(y,m-1,1).toLocaleDateString('nl-BE',{month:'long',year:'numeric'})}</b><button data-month="1" aria-label="Volgende maand">›</button></div><div class="cal">${h}</div>${list||`<p class="empty">Niets op ${nice(day)}.</p>`}`);
+}
+const sky=c=>c===0?'☀️ Zonnig':c<4?'⛅ Bewolkt':c<50?'🌫️ Mist':c<70||(c>79&&c<83)?'🌧️ Regen':c<87?'❄️ Sneeuw':'⛈️ Onweer';
+async function loadWeather(city){
+ weather={city,html:'<p class="empty">Weer wordt geladen…</p>'};
+ let html;
+ try{
+  const g=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=nl&name='+encodeURIComponent(city))).json();
+  const p=g.results?.[0];
+  if(!p)html='<p class="empty">Plaats niet gevonden. Probeer een andere naam.</p>';
+  else{
+   const w=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4`)).json();
+   const d=w.daily;
+   html=`<p><b>${esc(p.name)}: ${Math.round(w.current.temperature_2m)}°C</b> ${sky(w.current.weather_code)}</p>`+d.time.map((t,i)=>`<div class="row"><div class="body">${nice(t)}: ${sky(d.weather_code[i])}<div class="meta">${Math.round(d.temperature_2m_min[i])}° tot ${Math.round(d.temperature_2m_max[i])}°, ${d.precipitation_probability_max[i]??0}% kans op neerslag</div></div></div>`).join('')+'<p class="meta">Bron: Open-Meteo</p>';
+  }
+ }catch(e){html='<p class="empty">Het weer kon niet geladen worden. Dit werkt op je eigen website, niet in de versie binnen Claude.</p>'}
+ if(weather.city===city){weather.html=html;render()}
+}
+function weer(){
+ const c=cfg().city;
+ if(weather.city!==c)loadWeather(c);
+ return box('Weer',`<button data-city>Andere plaats</button>${weather.html}`);
+}
+const route=()=>box('Routeplanner',`<div class="bar"><input id="from" placeholder="Van" aria-label="Van" value="${esc(from)}"><input id="to" placeholder="Naar" aria-label="Naar" value="${esc(to)}"><button class="main" data-go>Route met openbaar vervoer</button></div><div class="bar">${out('https://www.belgiantrain.be/nl','NMBS')}${out('https://www.delijn.be/nl/','De Lijn')}${out('https://www.stib-mivb.be/','MIVB')}</div>`);
+
+function settings(){
+ const c=cfg(),off=Object.keys(NAMES).filter(k=>!c.widgets.includes(k));
+ $('#set').innerHTML=`<h2>Instellingen</h2><p>Thema</p><div class="bar">${Object.entries(THEMES).map(([k,v])=>`<button data-theme-pick="${k}" class="${c.theme===k?'main':''}">${v}</button>`).join('')}</div><p>Widgets op je homepagina</p>${c.widgets.map((k,i)=>`<div class="row"><div class="body">${NAMES[k]}</div><button data-move="${k}" data-by="-1" aria-label="${NAMES[k]} omhoog" ${i?'':'disabled'}>↑</button><button data-move="${k}" data-by="1" aria-label="${NAMES[k]} omlaag" ${i<c.widgets.length-1?'':'disabled'}>↓</button><button data-toggle="${k}">Weghalen</button></div>`).join('')}${off.map(k=>`<div class="row"><div class="body meta">${NAMES[k]}</div><button data-toggle="${k}">Toevoegen</button></div>`).join('')}<p><button class="main" data-close>Klaar</button></p>`;
+}
+$('#setbtn').onclick=()=>{if(ready){settings();$('#set').showModal()}};
+
 function render(){
  if(!ready)return;
+ document.documentElement.dataset.skin=cfg().theme;
  const id=vakId(),vaks=all('vak');
  const key=v=>Object.keys(items).find(k=>items[k]===v);
- $('#tabs').innerHTML=`<a href="#home" ${id?'':'aria-current="page"'}>Home</a>`+vaks.map(v=>`<a href="#vak-${key(v)}" style="--c:${v.color}" ${key(v)===id?'aria-current="page"':''}>${esc(v.title)}</a>`).join('')+'<button data-add="vak">+ Nieuw vak</button>';
+ $('#tabs').innerHTML=`<a href="#home" ${id?'':'aria-current="page"'}>Home</a>`+vaks.map(v=>`<a href="#vak-${key(v)}" style="--c:${esc(v.color)};--t:${textOn(v.color)}" ${key(v)===id?'aria-current="page"':''}>${esc(v.title)}</a>`).join('')+'<button data-add="vak">+ Nieuw vak</button>';
  const mine=t=>all(t).filter(i=>!id||i.vak===id);
  const open=l=>l.sort((a,b)=>(!!a.done-!!b.done)||byDate(a,b));
  if(!id){
   const dl=all('deadline').filter(i=>!i.done).sort(byDate);
   const pl=all('plan').filter(i=>!i.done).sort(byDate);
-  $('#view').innerHTML=`<div class="nums"><div><b>${vaks.length}</b>vakken</div><div><b>${dl.length}</b>open deadlines</div><div><b>${dl.filter(i=>i.date<today()).length}</b>te laat</div><div><b>${pl.filter(i=>i.date===today()).length}</b>gepland vandaag</div></div>`+(vaks.length?`<div class="grid">${widget('Eerstvolgende deadlines','deadline',dl.slice(0,6),'Geen open deadlines.',true)}${widget('Planning','plan',pl.slice(0,6),'Niets gepland. Open een vak om iets in te plannen.',true)}${widget('Laatste notities','note',all('note').slice(-3).reverse(),'Nog geen notities.',true)}${widget('Websites','link',all('link'),'Nog geen websites.',true)}</div>`:'<section><h2>Begin met je eerste vak</h2><p>Daarna kan je er deadlines, notities, planning en websites in zetten.</p><button class="main" data-add="vak">+ Nieuw vak</button></section>');
+  $('#view').innerHTML=`<div class="nums"><div><b>${vaks.length}</b>vakken</div><div><b>${dl.length}</b>open deadlines</div><div><b>${dl.filter(i=>i.date<today()).length}</b>te laat</div><div><b>${pl.filter(i=>i.date===today()).length}</b>gepland vandaag</div></div>`+(vaks.length?'':'<section><h2>Begin met je eerste vak</h2><p>Daarna kan je er deadlines, notities, planning en websites in zetten.</p><button class="main" data-add="vak">+ Nieuw vak</button></section><br>')+'<div class="grid">'+cfg().widgets.map(k=>({
+   deadline:()=>widget('Eerstvolgende deadlines','deadline',dl.slice(0,6),'Geen open deadlines.',true),
+   plan:()=>widget('Planning','plan',pl.slice(0,6),'Niets gepland. Open een vak om iets in te plannen.',true),
+   note:()=>widget('Laatste notities','note',all('note').slice(-3).reverse(),'Nog geen notities.',true),
+   link:()=>widget('Websites','link',all('link'),'Nog geen websites.',true),
+   agenda,weer,route})[k]?.()||'').join('')+'</div>';
  }else{
   const url=`<div class="bar"><input id="url" placeholder="Plak hier een link" aria-label="Link" value="${esc(urlDraft)}"><button class="main" id="urlbtn" ${urlDraft.trim()?'':'hidden'}>Geef titel en beschrijving</button></div>`;
-  $('#view').innerHTML=`<header><h2>${esc(items[id].title)}</h2><span><button data-edit="${id}">Naam aanpassen</button> <button data-del="${id}">${armed===id?'Zeker? Alles in dit vak verdwijnt':'Vak verwijderen'}</button></span></header><div class="grid">${widget('Deadlines','deadline',open(mine('deadline')),'Nog geen deadlines.')}${widget('Planning','plan',open(mine('plan')),'Plan je eerste studiemoment.')}${widget('Notities','note',mine('note'),'Nog geen notities.')}${widget('Websites','link',mine('link'),'Plak hierboven een link om ze te bewaren.',false,url)}</div>`;
+  $('#view').innerHTML=`<header><h2>${esc(items[id].title)}</h2><span><button data-edit="${id}">Naam en kleur</button> <button data-del="${id}">${armed===id?'Zeker? Alles in dit vak verdwijnt':'Vak verwijderen'}</button></span></header><div class="grid">${widget('Deadlines','deadline',open(mine('deadline')),'Nog geen deadlines.')}${widget('Planning','plan',open(mine('plan')),'Plan je eerste studiemoment.')}${widget('Notities','note',mine('note'),'Nog geen notities.')}${widget('Websites','link',mine('link'),'Plak hierboven een link om ze te bewaren.',false,url)}</div>`;
  }
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!ready)return;
- const{add,edit:ed,del}=b.dataset;
- if(add)edit(add);
+ const{add,edit:ed,del,themePick,move,by,toggle,month:mv,day:dy}=b.dataset;
+ const w=[...cfg().widgets];
+ if(themePick){setCfg({theme:themePick});settings()}
+ else if(move){const i=w.indexOf(move),j=i+ +by;[w[i],w[j]]=[w[j],w[i]];setCfg({widgets:w});settings()}
+ else if(toggle){setCfg({widgets:w.includes(toggle)?w.filter(k=>k!==toggle):[...w,toggle]});settings()}
+ else if('close' in b.dataset)$('#set').close();
+ else if(mv){const [y,m]=month.split('-').map(Number),d=new Date(y,m-1+ +mv,15);month=d.toISOString().slice(0,7);day=month+'-01';render()}
+ else if(dy){day=dy;render()}
+ else if('city' in b.dataset){$('#dtitle').textContent='Plaats voor het weer';$('#fields').innerHTML=`<label>Gemeente of stad<input name="city" required value="${esc(cfg().city)}"></label>`;$('#form').onsubmit=()=>setCfg({city:new FormData($('#form')).get('city')});$('#dlg').showModal()}
+ else if('go' in b.dataset)window.open('https://www.google.com/maps/dir/?api=1&travelmode=transit&origin='+encodeURIComponent(from)+'&destination='+encodeURIComponent(to),'_blank','noopener');
+ else if(add)edit(add);
  else if(ed)edit(items[ed].type,ed);
  else if(b.id==='urlbtn')edit('link','',{url:urlDraft.trim()});
  else if(del){
@@ -136,7 +208,7 @@ document.addEventListener('click',e=>{
   save(del);
  }
 });
-document.addEventListener('input',e=>{if(e.target.id==='url'){urlDraft=e.target.value;$('#urlbtn').hidden=!urlDraft.trim()}});
+document.addEventListener('input',e=>{if(e.target.id==='from')from=e.target.value;if(e.target.id==='to')to=e.target.value;if(e.target.id==='url'){urlDraft=e.target.value;$('#urlbtn').hidden=!urlDraft.trim()}});
 document.addEventListener('change',e=>{const k=e.target.dataset.check;if(k)save(k,{...items[k],done:e.target.checked})});
 addEventListener('hashchange',()=>{armed='';urlDraft='';render()});
 
