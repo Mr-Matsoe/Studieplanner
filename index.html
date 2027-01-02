@@ -180,10 +180,11 @@ addEventListener('message',e=>{
  if(m.error){answer(false);linked='Synchroniseren mislukt: '+m.error;return showLink()}
  if(m.ok)answer(true);
  linked='Gesynchroniseerd met de extensie om '+new Date().toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'});showLink();
- Object.entries(m.set||{}).forEach(([k,v])=>save(k,v));
- (m.del||[]).forEach(k=>save(k));
+ Object.entries(m.set||{}).forEach(([k,v])=>{if(stable(items[k])!==stable(v))save(k,v)});
+ (m.del||[]).forEach(k=>{if(k in items)save(k)});
 });
 
+const stable=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(n=>[n,x[n]])):x);
 async function save(id,val){
  if(val)items[id]=val;else delete items[id];
  render();sync();
@@ -519,7 +520,9 @@ async function startCloud(){
    stop=F.onSnapshot(ref,{includeMetadataChanges:true},snap=>{
     const server=!snap.metadata.fromCache;
     if(!server&&snap.empty)return;
-    items=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()]));
+    const next=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()]));
+    const changed=!ready||stable(next)!==stable(items);
+    items=next;
     ready=true;fresh=fresh||server;
     // gegevens van voor het inloggen eenmalig mee naar je account nemen
     if(server&&!flag('migrated-'+user.uid)){
@@ -528,7 +531,7 @@ async function startCloud(){
      Object.entries(old).forEach(([k,v])=>{if(!items[k])save(k,v)});
     }
     status(server?'Ingelogd: je gegevens worden gesynchroniseerd.':'Offline: wijzigingen worden later gesynchroniseerd.');
-    if(!$('#dlg').open)render();
+    if(changed&&!$('#dlg').open)render();
     sync();
    },e=>status('Je gegevens konden niet geladen worden ('+e.code+'). Controleer de databaseregels in Firebase.'));
   });
