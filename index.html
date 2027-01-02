@@ -40,6 +40,12 @@ dialog.wide{width:min(960px,96vw);max-height:92vh}.parts{display:grid;grid-templ
 #laybar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;background:var(--bg);padding:8px 0}#laybar[hidden]{display:none}
 .editing>section{touch-action:none;cursor:move;user-select:none;outline:2px dashed var(--acc);animation:none}.editing>section>*{pointer-events:none}.editing>section>.grip{pointer-events:auto;position:absolute;right:2px;bottom:2px;cursor:nwse-resize;color:var(--acc);font-size:1.4rem;padding:6px}.editing>.drag{opacity:.6}
 @media(max-width:700px){.lay>section{grid-column:1/-1!important}}
+.link{border:1px solid var(--line)!important;border-left:5px solid var(--c)!important;transition:transform .15s}.link:hover{transform:translateY(-2px);background:var(--bg)}
+.blocks,.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:10px}.tiles{grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr))}
+.blocks .row,.tiles .row{border:0;padding:0;position:relative;display:flex}.blocks .link,.tiles .link{border-left-width:1px!important;border-top:5px solid var(--c)!important;padding-bottom:36px}
+.blocks .icon,.tiles .icon{position:absolute;bottom:5px;right:6px}.blocks [data-edit],.tiles [data-edit]{right:62px}
+.tiles .link{text-align:center;min-height:165px}.tiles .link::before{content:attr(data-letter);display:grid;place-items:center;width:54px;height:54px;margin:4px auto 10px;border-radius:14px;background:var(--c);color:#fff;font:700 1.6rem "Bricolage Grotesque",sans-serif}.tiles .desc,.tiles .host,.compact .desc,.compact .host{display:none}
+.compact .row{padding:3px 0;border:0}.compact .link{padding:5px 10px;border-radius:8px}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0)}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
 .wrap{max-width:1060px;margin:auto;padding:20px 16px 50px}
@@ -161,7 +167,7 @@ function row(i,showVak){
  const v=showVak&&items[i.vak]?items[i.vak].title+', ':'';
  const del=`<button class="icon" data-edit="${i.id}" aria-label="Aanpassen">✎</button><button class="icon" data-del="${i.id}" aria-label="Verwijderen">${armed===i.id?'Zeker?':'✕'}</button>`;
  if(i.type==='link'){const url=/^https?:\/\//i.test(i.url)?i.url:'#';
-  return `<div class="row"><a class="link" style="--c:${items[i.vak]?.color||'var(--acc)'}" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><b>${esc(i.title)}</b><div class="meta">${esc(v)}${esc(i.text)}</div></a>${del}</div>`}
+  return `<div class="row"><a class="link" data-letter="${esc(String(i.title).trim().charAt(0).toUpperCase())}" style="--c:${items[i.vak]?.color||'var(--acc)'}" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><b>${esc(i.title)}</b><div class="meta desc">${esc(v)}${esc(i.text)}</div><div class="meta host">${esc(url.split('/')[2]?.replace(/^www\./,''))}</div></a>${del}</div>`}
  if(i.type==='note')return `<div class="row"><div class="body"><b>${esc(i.title)}</b><div>${esc(i.text)}</div><div class="meta">${esc(v.slice(0,-2))}</div></div>${del}</div>`;
  const late=!i.done&&i.date&&i.date<today(),task=i.type==='deadline';
  return `<div class="row ${i.done?'done':''} ${task?'tag '+esc(i.kind||'Taak')+(late?' over':''):''}"><input type="checkbox" data-check="${i.id}" ${i.done?'checked':''} aria-label="Klaar"><div class="body"><b>${esc(i.title)}</b><div class="meta ${late?'late':''}">${esc(v)}${nice(i.date)} ${esc(i.time)}${late?' (te laat)':''}${task?esc(` · ${i.kind||'Taak'} · ${i.prio||'normaal'} · ${i.mins||60} min`):''}</div></div>${task?`<button class="icon" data-dup="${i.id}" aria-label="Dupliceren">⧉</button>`:''}${del}</div>`;
@@ -297,13 +303,19 @@ function autoPlan(){
  }
  return Object.entries(plan).slice(0,7).map(([k,l])=>`<p><b>${nice(k)}</b> <span class="meta">${l.reduce((a,x)=>a+x.m,0)} min</span></p>`+l.map(x=>`<div class="row tag ${esc(x.t.kind)} ${x.late?'over':''}"><div class="body">${esc(x.t.title)}<div class="meta ${x.late?'late':''}">Automatisch ingepland, ${x.m} min${x.late?', na de deadline: verhoog je studietijd':''}</div></div></div>`).join('')).join('')||'<p class="empty">Geen open taken om in te plannen.</p>';
 }
+function linkWidget(id,url){
+ const v=items[id],view=v.linkView||'list',sort=v.linkSort||'added';
+ const l=Object.entries(items).filter(([,i])=>i.type==='link'&&i.vak===id).sort(([a,x],[b,y])=>sort==='az'?x.title.localeCompare(y.title,'nl',{numeric:true}):sort==='za'?y.title.localeCompare(x.title,'nl',{numeric:true}):sort==='new'?b.localeCompare(a):a.localeCompare(b));
+ const pick=(k,o,val,label)=>select('w-'+k,o,val).replace('<select ',`<select aria-label="${label}" `);
+ return `<section><header><h2>Websites</h2></header>${url}<div class="bar">${pick('linkView',[['list','Lijst'],['blocks','Blokjes'],['tiles','Grote tegels'],['compact','Compact']],view,'Weergave')}${pick('linkSort',[['added','Oudste eerst'],['new','Nieuwste eerst'],['az','Naam A–Z'],['za','Naam Z–A']],sort,'Sorteren')}</div><div class="links ${esc(view)}">${l.map(([k,i])=>row({...i,id:k},false)).join('')||'<p class="empty">Plak hierboven een link om ze te bewaren.</p>'}</div></section>`;
+}
 function taskPage(){
  const c=prefs();
  const l=tasks().filter(t=>(flt.vak==='all'||(flt.vak.startsWith('t:')?t.course===flt.vak.slice(2):(items[t.vak]?t.vak:'')===flt.vak))&&(flt.state==='all'||(flt.state==='done')===!!t.done)&&!(flt.hide&&t.done))
   .sort((a,b)=>!!a.done-!!b.done||(flt.sort==='prio'?(RANK[b.prio]??1)-(RANK[a.prio]??1):0)||byDate(a,b));
  const f=(k,o)=>select('f-'+k,o,flt[k]);
  const num=(k,t)=>`<label class="meta">${t}<input type="number" min="0" step="any" data-pref="${k}" value="${esc(c[k])}"></label>`;
- return '<div class="grid">'+agenda()+box('Takenlijst',`<div class="bar"><input id="quick" placeholder="Nieuwe taak, druk op Enter" aria-label="Nieuwe taak"></div><div class="bar">${f('sort',[['date','Op deadline'],['prio','Op prioriteit']])}${f('vak',[['all','Alle vakken'],['','Geen vak'],...vakOptions()])}${f('state',[['all','Alle statussen'],['open','Open'],['done','Afgewerkt']])}<label><input type="checkbox" id="f-hide" ${flt.hide?'checked':''}> Afgewerkte verbergen</label></div>${l.map(t=>row(t,true)).join('')||'<p class="empty">Geen taken gevonden.</p>'}`)
+ return '<div class="bar" style="justify-content:flex-end"><button data-layout="taken">Positie veranderen</button></div><div class="grid">'+agenda()+box('Takenlijst',`<div class="bar"><input id="quick" placeholder="Nieuwe taak, druk op Enter" aria-label="Nieuwe taak"></div><div class="bar">${f('sort',[['date','Op deadline'],['prio','Op prioriteit']])}${f('vak',[['all','Alle vakken'],['','Geen vak'],...vakOptions()])}${f('state',[['all','Alle statussen'],['open','Open'],['done','Afgewerkt']])}<label><input type="checkbox" id="f-hide" ${flt.hide?'checked':''}> Afgewerkte verbergen</label></div>${l.map(t=>row(t,true)).join('')||'<p class="empty">Geen taken gevonden.</p>'}`)
  +box('Automatische planning',num('hours','Uren studeren per dag')+`<label><input type="checkbox" data-pref="weekend" ${c.weekend?'checked':''}> Ook in het weekend</label>`+autoPlan())
  +box('Herinneringen',num('warn','Taken: dagen op voorhand')+num('exam','Toetsen en examens: dagen op voorhand'))+'</div>';
 }
@@ -315,16 +327,18 @@ function search(){
 
 let draft=null,drag=null;
 const VAKW=['deadline','plan','note','link'];
+const TAKW=['agenda','list','auto','remind'];
 function layoutInfo(){
- const id=vakId(),c=cfg(),v=items[id];
- const base=id?[...new Set([...(v.order||[]),...VAKW])]:c.widgets;
- return{id,base,size:(id?v.layout:c.layout)||{}};
+  const t=location.hash==='#taken',id=t?'':vakId(),c=cfg(),v=items[id];
+ const fixed=t?TAKW:id?VAKW:null,saved=t?c.taken:id?v:{layout:c.layout};
+ const base=fixed?[...new Set([...(saved?.order||[]),...fixed])]:c.widgets;
+ return{t,id,base,keys:fixed||c.widgets,size:(t?saved?.size:saved?.layout)||{}};
 }
 function applyLayout(){
  const g=$('#view .grid');
  $('#laybar').hidden=!draft;
- if(!g||location.hash==='#taken')return;
- const{id,base,size}=layoutInfo(),keys=id?VAKW:base;
+ if(!g)return;
+ const{base,size,keys}=layoutInfo();
  const order=draft?draft.order:base,z=draft?draft.size:size;
  const els=Object.fromEntries([...g.children].map((el,i)=>[keys[i],el]));
  g.classList.add('lay');g.classList.toggle('editing',!!draft);
@@ -337,7 +351,7 @@ function applyLayout(){
 }
 function startLayout(id){
  $('#set').close();$('#dlg').close();
- const hash=id?'#vak-'+id:'#home';
+ const hash=id==='taken'?'#taken':id?'#vak-'+id:'#home';
  draft={hash,order:[],size:{}};
  if(location.hash!==hash)history.pushState(null,'',hash);
  const i=layoutInfo();draft={hash,order:[...i.base],size:structuredClone(i.size)};
@@ -364,11 +378,11 @@ document.addEventListener('pointerup',stopDrag);document.addEventListener('point
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-layout],[data-lay]');if(!b||!ready)return;
  if('layout' in b.dataset)return startLayout(b.dataset.layout);
- const act=b.dataset.lay,d=draft,id=vakId();
+ const act=b.dataset.lay,d=draft,{t,id}=layoutInfo();
  if(!d)return;
- if(act==='reset'){d.size={};d.order=id?[...VAKW]:[...d.order];return render()}
+ if(act==='reset'){d.size={};d.order=t?[...TAKW]:id?[...VAKW]:d.order;return render()}
  draft=null;
- if(act==='save')id?save(id,{...items[id],order:d.order,layout:d.size}):setCfg({widgets:d.order,layout:d.size});
+ if(act==='save')t?setCfg({taken:{order:d.order,size:d.size}}):id?save(id,{...items[id],order:d.order,layout:d.size}):setCfg({widgets:d.order,layout:d.size});
  render();
 });
 
@@ -392,7 +406,7 @@ function render(){
    agenda,weer,route})[k]?.()||'').join('')+'</div>';
  }else{
   const url=`<div class="bar"><input id="url" placeholder="Plak hier een link" aria-label="Link" value="${esc(urlDraft)}"><button class="main" id="urlbtn" ${urlDraft.trim()?'':'hidden'}>Geef titel en beschrijving</button></div>`;
-  $('#view').innerHTML=`<header><h2>${esc(items[id].title)}</h2><span><button data-edit="${id}">Vakinstellingen</button> ${items[id].notebook?`<a class="btn main" href="${esc(/^https?:\/\//i.test(items[id].notebook)?items[id].notebook:'https://'+items[id].notebook)}" target="_blank" rel="noopener">Vak notebook</a>`:`<button data-edit="${id}">Vak notebook instellen</button>`} <button data-del="${id}">${armed===id?'Zeker? Alles in dit vak verdwijnt':'Vak verwijderen'}</button></span></header>${links(items[id]).length?`<p class="meta">Toledo: ${esc(links(items[id]).join(', '))} <button data-unlink="${id}">Ontkoppelen</button></p>`:''}<div class="grid">${widget('Taken','deadline',open(mine('deadline')),'Nog geen taken.')}${widget('Planning','plan',open(mine('plan')),'Plan je eerste studiemoment.')}${widget('Notities','note',mine('note'),'Nog geen notities.')}${widget('Websites','link',mine('link'),'Plak hierboven een link om ze te bewaren.',false,url)}</div>`;
+  $('#view').innerHTML=`<header><h2>${esc(items[id].title)}</h2><span><button data-edit="${id}">Vakinstellingen</button> ${items[id].notebook?`<a class="btn main" href="${esc(/^https?:\/\//i.test(items[id].notebook)?items[id].notebook:'https://'+items[id].notebook)}" target="_blank" rel="noopener">Vak notebook</a>`:`<button data-edit="${id}">Vak notebook instellen</button>`} <button data-del="${id}">${armed===id?'Zeker? Alles in dit vak verdwijnt':'Vak verwijderen'}</button></span></header>${links(items[id]).length?`<p class="meta">Toledo: ${esc(links(items[id]).join(', '))} <button data-unlink="${id}">Ontkoppelen</button></p>`:''}<div class="grid">${widget('Taken','deadline',open(mine('deadline')),'Nog geen taken.')}${widget('Planning','plan',open(mine('plan')),'Plan je eerste studiemoment.')}${widget('Notities','note',mine('note'),'Nog geen notities.')}${linkWidget(id,url)}</div>`;
  }
  applyLayout();
 }
@@ -427,6 +441,7 @@ document.addEventListener('click',e=>{
  }
 });
 document.addEventListener('input',e=>{if(e.target.id==='from')from=e.target.value;if(e.target.id==='to')to=e.target.value;if(e.target.id==='url'){urlDraft=e.target.value;$('#urlbtn').hidden=!urlDraft.trim()}});
+document.addEventListener('change',e=>{const id=vakId();if(id&&e.target.id.startsWith('w-'))save(id,{...items[id],[e.target.id.slice(2)]:e.target.value})});
 document.addEventListener('keydown',e=>{if(e.target.id==='quick'&&e.key==='Enter'&&e.target.value.trim()){save('i'+Date.now().toString(36),{type:'deadline',title:e.target.value.trim(),vak:flt.vak==='all'||flt.vak.startsWith('t:')?'':flt.vak,course:flt.vak.startsWith('t:')?flt.vak.slice(2):'',date:'',mins:60,prio:'normaal',kind:'Taak'});$('#quick').focus()}});
 $('#q').oninput=search;
 document.addEventListener('click',e=>{if(e.target.closest('[data-hit]')){$('#q').value='';search()}});
