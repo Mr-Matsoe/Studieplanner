@@ -104,7 +104,7 @@ body.sub .fab{display:none}
 <button class="wide-btn" data-au-in="google.com">Doorgaan met Google</button>
 <p class="or">of met je e-mailadres</p>
 <form id="au-form">
-<label>E-mailadres<input id="au-email" type="email" autocomplete="email" required></label>
+<label>E-mailadres of gebruikersnaam<input id="au-email" type="text" autocomplete="username" autocapitalize="none" required></label>
 <label>Wachtwoord<input id="au-pw" type="password" autocomplete="current-password" minlength="6" required></label>
 <button class="main wide-btn" value="in">Inloggen</button><button class="wide-btn" value="new">Account aanmaken</button>
 </form>
@@ -537,6 +537,9 @@ const ERRORS={
  'auth/popup-blocked':'Je browser blokkeerde het inlogvenster. Sta pop-ups toe.',
  'auth/network-request-failed':'Geen verbinding. Controleer je internet.'};
 let fb=null;
+// ADMIN is een gewone Firebase-gebruiker met dit adres. Het wachtwoord staat alleen in Firebase, nooit in deze code.
+const ADMIN_EMAIL='admin@toledo-2.firebaseapp.com';
+const loginName=v=>v.trim().toLowerCase()==='admin'?ADMIN_EMAIL:v.trim();
 const auMsg=t=>document.querySelectorAll('.au-msg').forEach(n=>n.textContent=t);
 const run=async f=>{
  auMsg('');
@@ -586,12 +589,14 @@ document.addEventListener('submit',e=>{
  }
  if(e.target.id==='au-form'){
   e.preventDefault();const make=e.submitter?.value==='new';
-  run(()=>fb.U[make?'createUserWithEmailAndPassword':'signInWithEmailAndPassword'](fb.auth,$('#au-email').value.trim(),$('#au-pw').value));
+  const email=loginName($('#au-email').value);
+  if(make&&email.toLowerCase()===ADMIN_EMAIL)return auMsg('Dit account kan je hier niet aanmaken.');
+  run(()=>fb.U[make?'createUserWithEmailAndPassword':'signInWithEmailAndPassword'](fb.auth,email,$('#au-pw').value));
  }
 });
 $('#au-reset').onclick=()=>{
  const m=$('#au-email');
- if(!m.value||!m.checkValidity())return auMsg('Vul eerst een geldig e-mailadres in.');
+ if(!/^\S+@\S+\.\S+$/.test(m.value.trim()))return auMsg('Vul eerst een geldig e-mailadres in.');
  run(async()=>{await fb.U.sendPasswordResetEmail(fb.auth,m.value.trim());auMsg('Als er een account bestaat, krijg je een e-mail. Kijk ook bij spam.')});
 };
 // Na uitloggen alles terug naar standaard: herladen zonder de gegevens van het account.
