@@ -32,7 +32,13 @@ section,.btn,button{border-radius:12px}
 :root[data-skin=middernacht]{color-scheme:dark;--bg:#000;--card:#101216;--ink:#eef0f4;--soft:#9aa1ad;--line:#2a2e37;--acc:#5cc8e6;--on:#000}
 .imp{flex-wrap:wrap}.imp .body{flex:1 0 100%}.imp select{flex:1;width:0;min-width:0}
 dialog{overflow-x:hidden}.bar select{max-width:100%;min-width:0}
-dialog.wide{width:min(960px,96vw);max-height:92vh}.parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:12px;align-items:start}.part{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0;overflow-wrap:anywhere}
+dialog.wide{width:min(960px,96vw);max-height:92vh}.parts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px;align-items:start}.part{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0;overflow-wrap:anywhere}
+.full{grid-column:1/-1}.todo{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:0 16px;max-height:45vh;overflow-y:auto}.todo .imp{align-content:flex-end}.wide>p{display:flex;justify-content:flex-start;gap:8px;flex-wrap:wrap}
+@media(max-width:640px){.parts{grid-template-columns:1fr}}
+.grid.lay{grid-template-columns:repeat(12,minmax(0,1fr))}.lay>section{overflow:auto;position:relative}
+#laybar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;background:var(--bg);padding:8px 0}#laybar[hidden]{display:none}
+.editing>section{touch-action:none;cursor:move;user-select:none;outline:2px dashed var(--acc);animation:none}.editing>section>*{pointer-events:none}.editing>section>.grip{pointer-events:auto;position:absolute;right:2px;bottom:2px;cursor:nwse-resize;color:var(--acc);font-size:1.4rem;padding:6px}.editing>.drag{opacity:.6}
+@media(max-width:700px){.lay>section{grid-column:1/-1!important}}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0)}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
 .wrap{max-width:1060px;margin:auto;padding:20px 16px 50px}
@@ -70,6 +76,7 @@ dialog label{display:block;margin:10px 0}
 <input id="q" type="search" placeholder="Zoek in vakken, taken, notities en websites" aria-label="Zoeken"><div id="res"></div>
 <div class="meta" id="link"></div>
 <nav id="tabs"></nav>
+<div id="laybar" hidden><span class="meta">Sleep om te verplaatsen, trek aan ◢ voor de grootte</span><button data-lay="reset">Standaard</button><button data-lay="cancel">Annuleren</button><button class="main" data-lay="save">Opslaan</button></div>
 <main id="view"></main>
 </div>
 <dialog id="dlg"><form id="form" method="dialog"><h2 id="dtitle"></h2><div id="fields"></div>
@@ -114,6 +121,7 @@ function edit(type,id,preset={}){
   if(type==='vak'&&!id)location.hash='vak-'+key;
   render();
  };
+ if(type==='vak'&&id)$('#fields').innerHTML+=`<button type="button" data-layout="${id}">Positie veranderen</button>`;
  $('#dlg').showModal();
 }
 $('#cancel').onclick=()=>$('#dlg').close();
@@ -221,7 +229,7 @@ const route=()=>box('Routeplanner',`<div class="bar"><input id="from" placeholde
 function settings(){
  $('#set').className='';
  const c=cfg(),off=Object.keys(NAMES).filter(k=>!c.widgets.includes(k));
- $('#set').innerHTML=`<h2>Instellingen</h2><p>Thema</p><div class="bar">${Object.entries(THEMES).map(([k,v])=>`<button data-theme-pick="${k}" class="${c.theme===k?'main':''}">${v}</button>`).join('')}</div>${c.theme==='custom'?Object.entries(CUSTOM).map(([k,x])=>`<label>${x[0]}<input type="color" data-color="${k}" value="${esc(c.custom?.[k]||x[1])}"></label>`).join(''):''}<p>Widgets op je homepagina</p>${c.widgets.map((k,i)=>`<div class="row"><div class="body">${NAMES[k]}</div><button data-move="${k}" data-by="-1" aria-label="${NAMES[k]} omhoog" ${i?'':'disabled'}>↑</button><button data-move="${k}" data-by="1" aria-label="${NAMES[k]} omlaag" ${i<c.widgets.length-1?'':'disabled'}>↓</button><button data-toggle="${k}">Weghalen</button></div>`).join('')}${off.map(k=>`<div class="row"><div class="body meta">${NAMES[k]}</div><button data-toggle="${k}">Toevoegen</button></div>`).join('')}<p><button class="main" data-close>Klaar</button></p>`;
+ $('#set').innerHTML=`<h2>Instellingen</h2><p>Thema</p><div class="bar">${Object.entries(THEMES).map(([k,v])=>`<button data-theme-pick="${k}" class="${c.theme===k?'main':''}">${v}</button>`).join('')}</div>${c.theme==='custom'?Object.entries(CUSTOM).map(([k,x])=>`<label>${x[0]}<input type="color" data-color="${k}" value="${esc(c.custom?.[k]||x[1])}"></label>`).join(''):''}<p>Widgets op je homepagina</p><button data-layout="">Positie veranderen</button>${c.widgets.map((k,i)=>`<div class="row"><div class="body">${NAMES[k]}</div><button data-toggle="${k}">Weghalen</button></div>`).join('')}${off.map(k=>`<div class="row"><div class="body meta">${NAMES[k]}</div><button data-toggle="${k}">Toevoegen</button></div>`).join('')}<p><button class="main" data-close>Klaar</button></p>`;
 }
 $('#setbtn').onclick=()=>{if(ready){settings();$('#set').showModal()}};
 
@@ -249,12 +257,12 @@ function mergeVak(from,to){
 }
 function importDialog(){
  const l=toImport(),vaks=vakList(),linked=vaks.filter(([k])=>links(items[k]).length),free=vaks.filter(([k])=>!links(items[k]).length);
- const part=(t,h)=>`<div class="part"><h2>${t}</h2>${h}</div>`;
+ const part=(t,h,c='')=>`<div class="part ${c}"><h2>${t}</h2>${h}</div>`;
  $('#set').className='wide';
  $('#set').innerHTML=`<h2>Vakken koppelen</h2><div class="parts">`
  +part('Al gekoppeld',linked.map(([k,n])=>`<div class="row"><div class="body"><b>${esc(n)}</b><div class="meta">Toledo: ${esc(links(items[k])[0])}</div></div><button data-unlink="${k}">Ontkoppelen</button></div>`).join('')||'<p class="empty">Nog niets gekoppeld.</p>')
- +part('Nog te koppelen',l.map((t,i)=>`<div class="row imp"><div class="body">${esc(t)}</div>${select('to'+i,[['','Als nieuw vak'],...free.map(([k,n])=>[k,'Koppel aan '+n])],'')}<button data-import="${esc(t)}">OK</button></div>`).join('')||'<p class="empty">Geen Toledo-vakken meer over.</p>')
  +(vaks.length>1?part('Vakken samenvoegen',`<p class="meta">Alles van het eerste vak verhuist naar het tweede, en het eerste verdwijnt. Zijn beide gekoppeld, dan blijft de koppeling van het tweede.</p><div class="bar">${select('mfrom',[['','Kies eerste vak'],...vaks],'')}${select('mto',[['','Kies tweede vak'],...vaks],'')}<button data-merge>Samenvoegen</button></div>`):'')
+ +part('Nog te koppelen','<div class="todo">'+(l.map((t,i)=>`<div class="row imp"><div class="body">${esc(t)}</div>${select('to'+i,[['','Als nieuw vak'],...free.map(([k,n])=>[k,'Koppel aan '+n])],'')}<button data-import="${esc(t)}">OK</button></div>`).join('')||'<p class="empty">Geen Toledo-vakken meer over.</p>')+'</div>','full')
  +`</div><p>${l.length?'<button class="main" data-importall>Alle overige als nieuw vak</button> ':''}<button data-close>Klaar</button></p>`;
 }
 $('#impbtn').onclick=()=>{if(ready){importDialog();$('#set').showModal()}};
@@ -304,8 +312,67 @@ function search(){
  $('#res').innerHTML=q?box('Resultaten',hits.map(([k,i])=>`<div class="row"><a class="body" style="color:inherit" data-hit href="#${i.type==='vak'?'vak-'+k:items[i.vak]?'vak-'+i.vak:i.type==='deadline'?'taken':'home'}">${esc(i.title)} <span class="meta">${i.type==='vak'?'Vak':NAMES[i.type]}</span></a></div>`).join('')||'<p class="empty">Niets gevonden.</p>'):'';
 }
 
+let draft=null,drag=null;
+const VAKW=['deadline','plan','note','link'];
+function layoutInfo(){
+ const id=vakId(),c=cfg(),v=items[id];
+ const base=id?[...new Set([...(v.order||[]),...VAKW])]:c.widgets;
+ return{id,base,size:(id?v.layout:c.layout)||{}};
+}
+function applyLayout(){
+ const g=$('#view .grid');
+ $('#laybar').hidden=!draft;
+ if(!g||location.hash==='#taken')return;
+ const{id,base,size}=layoutInfo(),keys=id?VAKW:base;
+ const order=draft?draft.order:base,z=draft?draft.size:size;
+ const els=Object.fromEntries([...g.children].map((el,i)=>[keys[i],el]));
+ g.classList.add('lay');g.classList.toggle('editing',!!draft);
+ order.forEach(k=>{
+  const el=els[k];if(!el)return;
+  el.dataset.key=k;el.style.gridColumn='span '+(z[k]?.w||4);el.style.height=z[k]?.h?z[k].h+'px':'';
+  if(draft)el.insertAdjacentHTML('beforeend','<div class="grip" aria-label="Grootte aanpassen">◢</div>');
+  g.append(el);
+ });
+}
+function startLayout(id){
+ $('#set').close();$('#dlg').close();
+ const hash=id?'#vak-'+id:'#home';
+ draft={hash,order:[],size:{}};
+ if(location.hash!==hash)history.pushState(null,'',hash);
+ const i=layoutInfo();draft={hash,order:[...i.base],size:structuredClone(i.size)};
+ render();
+}
+document.addEventListener('pointerdown',e=>{
+ const el=draft&&e.target.closest('.editing>section');if(!el)return;
+ e.preventDefault();drag={el,size:!!e.target.closest('.grip')};el.classList.add('drag');
+});
+document.addEventListener('pointermove',e=>{
+ if(!drag||!draft)return;
+ const{el,size}=drag,g=el.parentNode;
+ if(size){
+  const b=el.getBoundingClientRect(),w=Math.max(3,Math.min(12,Math.round((e.clientX-b.left)/(g.clientWidth/12)))),h=Math.max(160,Math.min(1200,Math.round((e.clientY-b.top)/20)*20));
+  draft.size[el.dataset.key]={w,h};el.style.gridColumn='span '+w;el.style.height=h+'px';
+ }else{
+  const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('.editing>section');
+  if(t&&t!==el){const l=[...g.children];g.insertBefore(el,l.indexOf(el)<l.indexOf(t)?t.nextSibling:t);draft.order=[...g.children].map(c=>c.dataset.key)}
+ }
+ if(e.clientY>innerHeight-50)scrollBy(0,12);if(e.clientY<60)scrollBy(0,-12);
+});
+const stopDrag=()=>{drag?.el.classList.remove('drag');drag=null};
+document.addEventListener('pointerup',stopDrag);document.addEventListener('pointercancel',stopDrag);
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-layout],[data-lay]');if(!b||!ready)return;
+ if('layout' in b.dataset)return startLayout(b.dataset.layout);
+ const act=b.dataset.lay,d=draft,id=vakId();
+ if(!d)return;
+ if(act==='reset'){d.size={};d.order=id?[...VAKW]:[...d.order];return render()}
+ draft=null;
+ if(act==='save')id?save(id,{...items[id],order:d.order,layout:d.size}):setCfg({widgets:d.order,layout:d.size});
+ render();
+});
+
 function render(){
- if(!ready)return;
+ if(!ready||drag)return;
  applyTheme();showLink();
  const id=vakId(),vaks=all('vak');
  const key=v=>Object.keys(items).find(k=>items[k]===v);
@@ -326,6 +393,7 @@ function render(){
   const url=`<div class="bar"><input id="url" placeholder="Plak hier een link" aria-label="Link" value="${esc(urlDraft)}"><button class="main" id="urlbtn" ${urlDraft.trim()?'':'hidden'}>Geef titel en beschrijving</button></div>`;
   $('#view').innerHTML=`<header><h2>${esc(items[id].title)}</h2><span><button data-edit="${id}">Vakinstellingen</button> ${items[id].notebook?`<a class="btn main" href="${esc(/^https?:\/\//i.test(items[id].notebook)?items[id].notebook:'https://'+items[id].notebook)}" target="_blank" rel="noopener">Vak notebook</a>`:`<button data-edit="${id}">Vak notebook instellen</button>`} <button data-del="${id}">${armed===id?'Zeker? Alles in dit vak verdwijnt':'Vak verwijderen'}</button></span></header>${links(items[id]).length?`<p class="meta">Toledo: ${esc(links(items[id]).join(', '))} <button data-unlink="${id}">Ontkoppelen</button></p>`:''}<div class="grid">${widget('Taken','deadline',open(mine('deadline')),'Nog geen taken.')}${widget('Planning','plan',open(mine('plan')),'Plan je eerste studiemoment.')}${widget('Notities','note',mine('note'),'Nog geen notities.')}${widget('Websites','link',mine('link'),'Plak hierboven een link om ze te bewaren.',false,url)}</div>`;
  }
+ applyLayout();
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||!ready)return;
@@ -363,7 +431,7 @@ $('#q').oninput=search;
 document.addEventListener('click',e=>{if(e.target.closest('[data-hit]')){$('#q').value='';search()}});
 document.addEventListener('change',e=>{const t=e.target,v=t.type==='checkbox'?t.checked:t.value;if(t.id.startsWith('f-')){flt[t.id.slice(2)]=v;render()}if(t.dataset.color)setCfg({custom:{...cfg().custom,[t.dataset.color]:v}});if(t.dataset.pref)setCfg({[t.dataset.pref]:v})});
 document.addEventListener('change',e=>{const k=e.target.dataset.check;if(k)save(k,{...items[k],done:e.target.checked})});
-addEventListener('hashchange',()=>{armed='';urlDraft='';render()});
+addEventListener('hashchange',()=>{if(draft&&location.hash!==draft.hash)draft=null;armed='';urlDraft='';render()});
 
 function local(){
  try{items=JSON.parse(localStorage.getItem('planner'))||{}}catch(e){}
