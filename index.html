@@ -8,11 +8,11 @@
 <meta name="claude:search" content="Een studieplanner in widgets. Per vak hou je deadlines, notities, een planning en websites bij, met een overzicht op de startpagina.">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#e9edf5;--card:#fff;--ink:#18213a;--soft:#5b6480;--line:#d5dbea;--acc:#3346c4;--on:#fff;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+:root{color-scheme:light;--bg:#f7f8fa;--card:#fff;--ink:#1d2433;--soft:#5d6879;--line:#e3e7ed;--acc:#00627f;--on:#fff;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#11172a;--card:#1b2340;--ink:#e8ebf7;--soft:#a3abc9;--line:#303a60;--acc:#9aa8ff;--on:#11172a;--bad:#ff9d94}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#11172a;--card:#1b2340;--ink:#e8ebf7;--soft:#a3abc9;--line:#303a60;--acc:#9aa8ff;--on:#11172a;--bad:#ff9d94}
 input[type=color]{height:44px;padding:3px!important}
-:root[data-skin=licht]{color-scheme:light;--bg:#e9edf5;--card:#fff;--ink:#18213a;--soft:#5b6480;--line:#d5dbea;--acc:#3346c4;--on:#fff;--bad:#b3261e}
+:root[data-skin=licht]{color-scheme:light;--bg:#f7f8fa;--card:#fff;--ink:#1d2433;--soft:#5d6879;--line:#e3e7ed;--acc:#00627f;--on:#fff;--bad:#b3261e}
 :root[data-skin=donker]{color-scheme:dark;--bg:#11172a;--card:#1b2340;--ink:#e8ebf7;--soft:#a3abc9;--line:#303a60;--acc:#9aa8ff;--on:#11172a;--bad:#ff9d94}
 :root[data-skin=roze]{color-scheme:light;--bg:#fbe4ee;--card:#fff;--ink:#3d1229;--soft:#81526a;--line:#f0c4d8;--acc:#b52a6c;--on:#fff;--bad:#b3261e}
 :root[data-skin=bos]{color-scheme:dark;--bg:#12231c;--card:#1b3228;--ink:#e6f2ea;--soft:#9fbcac;--line:#31503f;--acc:#8fd6a5;--on:#12231c;--bad:#ff9d94}
@@ -24,6 +24,12 @@ select{width:auto}
 .fab{position:fixed;right:16px;bottom:0;margin-bottom:calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 4px 14px #0004;border-radius:30px;padding:12px 18px}
 section{animation:in .25s ease}@keyframes in{from{opacity:0;transform:translateY(4px)}}@media(prefers-reduced-motion:reduce){section{animation:none}}
 .wrap{padding-bottom:90px!important}
+section,.btn,button{border-radius:12px}
+:root[data-skin=lavendel]{color-scheme:light;--bg:#efeafb;--card:#fff;--ink:#271c45;--soft:#6a5f8a;--line:#d9d0f1;--acc:#6a46c2;--on:#fff}
+:root[data-skin=mint]{color-scheme:light;--bg:#e5f6ee;--card:#fff;--ink:#103628;--soft:#4d7263;--line:#c3e6d6;--acc:#0d7a55;--on:#fff}
+:root[data-skin=zonsondergang]{color-scheme:light;--bg:#fff0e6;--card:#fffaf7;--ink:#41200f;--soft:#85604d;--line:#f5d3bd;--acc:#c2491d;--on:#fff}
+:root[data-skin=koffie]{color-scheme:dark;--bg:#231a15;--card:#33261f;--ink:#f4e9df;--soft:#c0a998;--line:#52403a;--acc:#dcae84;--on:#231a15}
+:root[data-skin=middernacht]{color-scheme:dark;--bg:#000;--card:#101216;--ink:#eef0f4;--soft:#9aa1ad;--line:#2a2e37;--acc:#5cc8e6;--on:#000}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0)}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
 .wrap{max-width:1060px;margin:auto;padding:20px 16px 50px}
@@ -57,8 +63,9 @@ dialog label{display:block;margin:10px 0}
 <div class="wrap">
 <h1>Studieplanner</h1>
 <div class="meta" id="status" role="status">Je gegevens worden geladen…</div>
-<div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><button id="setbtn">Instellingen</button></div>
+<div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><a class="btn" href="https://notebook.google.com/" target="_blank" rel="noopener">NotebookLM</a><button id="setbtn">Instellingen</button></div>
 <input id="q" type="search" placeholder="Zoek in vakken, taken, notities en websites" aria-label="Zoeken"><div id="res"></div>
+<div class="meta" id="link"></div>
 <nav id="tabs"></nav>
 <main id="view"></main>
 </div>
@@ -79,8 +86,8 @@ const status=t=>$('#status').textContent=t;
 const vakId=()=>{const id=location.hash.slice(5);return items[id]?.type==='vak'?id:''};
 
 const FORMS={
-vak:['Vak',[['title','Naam van het vak'],['color','Kleur','color']]],
-deadline:['Taak',[['title','Wat moet je doen?'],['date','Deadline (optioneel)','date'],['vak','Vak','vak'],['kind','Soort','Taak,Toets,Examen'],['prio','Prioriteit','normaal,laag,hoog,dringend'],['mins','Geschatte tijd in minuten','number']]],
+vak:['Vak',[['title','Naam van het vak'],['color','Kleur','color'],['notebook','Link naar de notebook van dit vak (optioneel)']]],
+deadline:['Taak',[['title','Wat moet je doen?'],['date','Deadline (optioneel)','date'],['time','Uur (optioneel)','time'],['vak','Vak','vak'],['kind','Soort','Taak,Toets,Examen'],['prio','Prioriteit','normaal,laag,hoog,dringend'],['mins','Geschatte tijd in minuten','number']]],
 plan:['Planning',[['title','Wat ga je doen?'],['date','Dag','date'],['time','Uur (optioneel)','time']]],
 note:['Notitie',[['title','Titel'],['text','Notitie','area']]],
 link:['Website',[['url','Link','url'],['title','Titel'],['text','Korte beschrijving','area']]]};
@@ -104,7 +111,8 @@ function edit(type,id,preset={}){
 }
 $('#cancel').onclick=()=>$('#dlg').close();
 
-let syncTimer;
+let syncTimer,linked='Extensie niet gevonden op deze pagina',calView='month';
+const showLink=()=>{$('#link').textContent=linked};
 function sync(){
  clearTimeout(syncTimer);
  syncTimer=setTimeout(()=>{
@@ -117,7 +125,9 @@ function sync(){
 addEventListener('message',e=>{
  const m=e.data;
  if(e.source!==window||e.origin!==location.origin||m?.from!=='toledo-ext')return;
- if(m.hello)return sync();
+ if(m.hello){linked='Extensie gevonden';return sync()}
+ if(m.error){linked='Synchroniseren mislukt: '+m.error;return showLink()}
+ linked='Gesynchroniseerd met de extensie om '+new Date().toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'});showLink();
  Object.entries(m.set||{}).forEach(([k,v])=>save(k,v));
  (m.del||[]).forEach(k=>save(k));
 });
@@ -146,7 +156,14 @@ function widget(title,type,list,empty,showVak,extra=''){
 }
 
 const NAMES={deadline:'Taken',plan:'Planning',note:'Notities',link:'Websites',agenda:'Agenda',weer:'Weer',route:'Routeplanner'};
-const THEMES={auto:'Automatisch',licht:'Licht',donker:'Donker',roze:'Roze',bos:'Bos',oceaan:'Oceaan'};
+const THEMES={auto:'Automatisch',licht:'Licht',donker:'Donker',roze:'Roze',bos:'Bos',oceaan:'Oceaan',lavendel:'Lavendel',mint:'Mint',zonsondergang:'Zonsondergang',koffie:'Koffie',middernacht:'Middernacht',custom:'Custom'};
+const CUSTOM={bg:['Achtergrond','#f7f8fa'],card:['Widgets','#ffffff'],ink:['Tekst','#1d2433'],acc:['Accent','#00627f']};
+function applyTheme(){
+ const c=cfg(),el=document.documentElement,v={...Object.fromEntries(Object.entries(CUSTOM).map(([k,x])=>[k,x[1]])),...c.custom};
+ el.dataset.skin=c.theme;
+ const p=c.theme==='custom'?{...v,soft:`color-mix(in srgb,${v.ink} 70%,${v.card})`,line:`color-mix(in srgb,${v.ink} 18%,${v.card})`,on:textOn(v.acc),bad:'#d92d20'}:{};
+ ['bg','card','ink','acc','soft','line','on','bad'].forEach(k=>p[k]?el.style.setProperty('--'+k,p[k]):el.style.removeProperty('--'+k));
+}
 const cfg=()=>({theme:'auto',city:'Leuven',widgets:Object.keys(NAMES),...items.settings});
 const setCfg=c=>save('settings',{...cfg(),...c,type:'settings'});
 const textOn=h=>{const n=parseInt(String(h).slice(1),16);return((n>>16)*.3+((n>>8)&255)*.59+(n&255)*.11)>150?'#111':'#fff'};
@@ -155,13 +172,21 @@ const box=(t,h)=>`<section><header><h2>${t}</h2></header>${h}</section>`;
 const out=(u,t)=>`<a class="btn" href="${u}" target="_blank" rel="noopener">${t}</a>`;
 
 function agenda(){
- const [y,m]=month.split('-').map(Number),first=(new Date(y,m-1,1).getDay()+6)%7,n=new Date(y,m,0).getDate();
- const ev=[...all('deadline'),...all('plan')];
- let h=['ma','di','wo','do','vr','za','zo'].map(d=>`<span class="meta">${d}</span>`).join('')+'<span></span>'.repeat(first);
- for(let d=1;d<=n;d++){const k=month+'-'+String(d).padStart(2,'0');h+=`<button data-day="${k}" class="${ev.some(e=>e.date===k)?'has':''} ${k===day?'sel':''}">${d}</button>`}
- const list=ev.filter(e=>e.date===day).sort(byDate).map(e=>`<div class="row"><div class="body"><b>${esc(e.title)}</b><div class="meta">${NAMES[e.type]} ${esc(e.time)} ${esc(items[e.vak]?.title)}</div></div></div>`).join('');
- const lessen=(items.extlessons?.list||[]).filter(l=>l.date?l.date===day:l.weekday===new Date(day+'T12:00').getDay()).map(l=>`<div class="row"><div class="body"><b>${esc(l.title)}</b><div class="meta">Les ${esc(l.start)} ${esc(l.room)}</div></div></div>`).join('');
- return box('Agenda',`<div class="bar"><button data-month="-1" aria-label="Vorige maand">‹</button><b>${new Date(y,m-1,1).toLocaleDateString('nl-BE',{month:'long',year:'numeric'})}</b><button data-month="1" aria-label="Volgende maand">›</button></div><div class="cal">${h}</div>${lessen+list||`<p class="empty">Niets op ${nice(day)}.</p>`}`);
+ const at=new Date(day+'T12:00'),mon=new Date(at);mon.setDate(at.getDate()-(at.getDay()+6)%7);
+ const ev=d=>[...(items.extlessons?.list||[]).filter(l=>l.date?l.date===d:l.weekday===new Date(d+'T12:00').getDay()).map(l=>({title:l.title,time:l.start,info:'Les '+(l.room||''),les:1})),
+  ...[...tasks(),...all('plan')].filter(e=>e.date===d).map(e=>({...e,info:(e.kind||NAMES[e.type])+' '+(items[e.vak]?.title||'')}))].sort(byDate);
+ const line=e=>`<div class="row">${e.id?`<input type="checkbox" data-check="${e.id}" ${e.done?'checked':''} aria-label="Klaar">`:''}<div class="body ${e.done?'done':''}"><b>${esc(e.time)} ${esc(e.title)}</b><div class="meta">${esc(e.info)}</div></div></div>`;
+ const full=d=>`<p><b>${nice(d)}</b> <button class="icon" data-newday="${d}" aria-label="Taak toevoegen">+ taak</button></p>`+(ev(d).map(line).join('')||'<p class="empty">Niets gepland.</p>');
+ let h='';
+ if(calView==='month'){
+  const [y,m]=month.split('-').map(Number),first=(new Date(y,m-1,1).getDay()+6)%7,n=new Date(y,m,0).getDate();
+  h=['ma','di','wo','do','vr','za','zo'].map(d=>`<span class="meta">${d}</span>`).join('')+'<span></span>'.repeat(first);
+  for(let d=1;d<=n;d++){const k=month+'-'+String(d).padStart(2,'0');h+=`<button data-day="${k}" class="${ev(k).length?'has':''} ${k===day?'sel':''}">${d}</button>`}
+  h=`<div class="cal">${h}</div>`+full(day);
+ }else if(calView==='week')for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);h+=full(iso(d))}
+ else h=full(day);
+ const title=calView==='month'?at.toLocaleDateString('nl-BE',{month:'long',year:'numeric'}):calView==='week'?'Week van '+nice(iso(mon)):nice(day);
+ return box('Planner',`<div class="bar">${[['month','Maand'],['week','Week'],['day','Dag']].map(([k,l])=>`<button data-cal="${k}" class="${calView===k?'main':''}">${l}</button>`).join('')}</div><div class="bar"><button data-step="-1" aria-label="Vorige">‹</button><b>${title}</b><button data-step="1" aria-label="Volgende">›</button><button data-day="${today()}">Vandaag</button></div>${h}`);
 }
 const sky=c=>c===0?'☀️ Zonnig':c<4?'⛅ Bewolkt':c<50?'🌫️ Mist':c<70||(c>79&&c<83)?'🌧️ Regen':c<87?'❄️ Sneeuw':'⛈️ Onweer';
 async function loadWeather(city){
@@ -188,7 +213,7 @@ const route=()=>box('Routeplanner',`<div class="bar"><input id="from" placeholde
 
 function settings(){
  const c=cfg(),off=Object.keys(NAMES).filter(k=>!c.widgets.includes(k));
- $('#set').innerHTML=`<h2>Instellingen</h2><p>Thema</p><div class="bar">${Object.entries(THEMES).map(([k,v])=>`<button data-theme-pick="${k}" class="${c.theme===k?'main':''}">${v}</button>`).join('')}</div><p>Widgets op je homepagina</p>${c.widgets.map((k,i)=>`<div class="row"><div class="body">${NAMES[k]}</div><button data-move="${k}" data-by="-1" aria-label="${NAMES[k]} omhoog" ${i?'':'disabled'}>↑</button><button data-move="${k}" data-by="1" aria-label="${NAMES[k]} omlaag" ${i<c.widgets.length-1?'':'disabled'}>↓</button><button data-toggle="${k}">Weghalen</button></div>`).join('')}${off.map(k=>`<div class="row"><div class="body meta">${NAMES[k]}</div><button data-toggle="${k}">Toevoegen</button></div>`).join('')}<p><button class="main" data-close>Klaar</button></p>`;
+ $('#set').innerHTML=`<h2>Instellingen</h2><p>Thema</p><div class="bar">${Object.entries(THEMES).map(([k,v])=>`<button data-theme-pick="${k}" class="${c.theme===k?'main':''}">${v}</button>`).join('')}</div>${c.theme==='custom'?Object.entries(CUSTOM).map(([k,x])=>`<label>${x[0]}<input type="color" data-color="${k}" value="${esc(c.custom?.[k]||x[1])}"></label>`).join(''):''}<p>Widgets op je homepagina</p>${c.widgets.map((k,i)=>`<div class="row"><div class="body">${NAMES[k]}</div><button data-move="${k}" data-by="-1" aria-label="${NAMES[k]} omhoog" ${i?'':'disabled'}>↑</button><button data-move="${k}" data-by="1" aria-label="${NAMES[k]} omlaag" ${i<c.widgets.length-1?'':'disabled'}>↓</button><button data-toggle="${k}">Weghalen</button></div>`).join('')}${off.map(k=>`<div class="row"><div class="body meta">${NAMES[k]}</div><button data-toggle="${k}">Toevoegen</button></div>`).join('')}<p><button class="main" data-close>Klaar</button></p>`;
 }
 $('#setbtn').onclick=()=>{if(ready){settings();$('#set').showModal()}};
 
@@ -229,7 +254,7 @@ function taskPage(){
   .sort((a,b)=>!!a.done-!!b.done||(flt.sort==='prio'?(RANK[b.prio]??1)-(RANK[a.prio]??1):0)||byDate(a,b));
  const f=(k,o)=>select('f-'+k,o,flt[k]);
  const num=(k,t)=>`<label class="meta">${t}<input type="number" min="0" step="any" data-pref="${k}" value="${esc(c[k])}"></label>`;
- return '<div class="grid">'+box('Takenlijst',`<div class="bar"><input id="quick" placeholder="Nieuwe taak, druk op Enter" aria-label="Nieuwe taak"></div><div class="bar">${f('sort',[['date','Op deadline'],['prio','Op prioriteit']])}${f('vak',[['all','Alle vakken'],['','Geen vak'],...vakList()])}${f('state',[['all','Alle statussen'],['open','Open'],['done','Afgewerkt']])}<label><input type="checkbox" id="f-hide" ${flt.hide?'checked':''}> Afgewerkte verbergen</label></div>${l.map(t=>row(t,true)).join('')||'<p class="empty">Geen taken gevonden.</p>'}`)
+ return '<div class="grid">'+agenda()+box('Takenlijst',`<div class="bar"><input id="quick" placeholder="Nieuwe taak, druk op Enter" aria-label="Nieuwe taak"></div><div class="bar">${f('sort',[['date','Op deadline'],['prio','Op prioriteit']])}${f('vak',[['all','Alle vakken'],['','Geen vak'],...vakList()])}${f('state',[['all','Alle statussen'],['open','Open'],['done','Afgewerkt']])}<label><input type="checkbox" id="f-hide" ${flt.hide?'checked':''}> Afgewerkte verbergen</label></div>${l.map(t=>row(t,true)).join('')||'<p class="empty">Geen taken gevonden.</p>'}`)
  +box('Automatische planning',num('hours','Uren studeren per dag')+`<label><input type="checkbox" data-pref="weekend" ${c.weekend?'checked':''}> Ook in het weekend</label>`+autoPlan())
  +box('Herinneringen',num('warn','Taken: dagen op voorhand')+num('exam','Toetsen en examens: dagen op voorhand'))+'</div>';
 }
@@ -241,7 +266,7 @@ function search(){
 
 function render(){
  if(!ready)return;
- document.documentElement.dataset.skin=cfg().theme;
+ applyTheme();showLink();
  const id=vakId(),vaks=all('vak');
  const key=v=>Object.keys(items).find(k=>items[k]===v);
  $('#tabs').innerHTML=`<a href="#home" ${id?'':'aria-current="page"'}>Home</a>`+`<a href="#taken" ${location.hash==='#taken'?'aria-current="page"':''}>Taken en planning</a>`+vaks.map(v=>`<a href="#vak-${key(v)}" style="--c:${esc(v.color)};--t:${textOn(v.color)}" ${key(v)===id?'aria-current="page"':''}>${esc(v.title)}</a>`).join('')+'<button data-add="vak">+ Nieuw vak</button>';
@@ -259,7 +284,7 @@ function render(){
    agenda,weer,route})[k]?.()||'').join('')+'</div>';
  }else{
   const url=`<div class="bar"><input id="url" placeholder="Plak hier een link" aria-label="Link" value="${esc(urlDraft)}"><button class="main" id="urlbtn" ${urlDraft.trim()?'':'hidden'}>Geef titel en beschrijving</button></div>`;
-  $('#view').innerHTML=`<header><h2>${esc(items[id].title)}</h2><span><button data-edit="${id}">Naam en kleur</button> <button data-del="${id}">${armed===id?'Zeker? Alles in dit vak verdwijnt':'Vak verwijderen'}</button></span></header><div class="grid">${widget('Taken','deadline',open(mine('deadline')),'Nog geen taken.')}${widget('Planning','plan',open(mine('plan')),'Plan je eerste studiemoment.')}${widget('Notities','note',mine('note'),'Nog geen notities.')}${widget('Websites','link',mine('link'),'Plak hierboven een link om ze te bewaren.',false,url)}</div>`;
+  $('#view').innerHTML=`<header><h2>${esc(items[id].title)}</h2><span><button data-edit="${id}">Vakinstellingen</button> ${items[id].notebook?`<a class="btn main" href="${esc(/^https?:\/\//i.test(items[id].notebook)?items[id].notebook:'https://'+items[id].notebook)}" target="_blank" rel="noopener">Vak notebook</a>`:`<button data-edit="${id}">Vak notebook instellen</button>`} <button data-del="${id}">${armed===id?'Zeker? Alles in dit vak verdwijnt':'Vak verwijderen'}</button></span></header><div class="grid">${widget('Taken','deadline',open(mine('deadline')),'Nog geen taken.')}${widget('Planning','plan',open(mine('plan')),'Plan je eerste studiemoment.')}${widget('Notities','note',mine('note'),'Nog geen notities.')}${widget('Websites','link',mine('link'),'Plak hierboven een link om ze te bewaren.',false,url)}</div>`;
  }
 }
 document.addEventListener('click',e=>{
@@ -271,7 +296,10 @@ document.addEventListener('click',e=>{
  else if(toggle){setCfg({widgets:w.includes(toggle)?w.filter(k=>k!==toggle):[...w,toggle]});settings()}
  else if('close' in b.dataset)$('#set').close();
  else if(mv){const [y,m]=month.split('-').map(Number),d=new Date(y,m-1+ +mv,15);month=d.toISOString().slice(0,7);day=month+'-01';render()}
- else if(dy){day=dy;render()}
+ else if(dy){day=dy;month=dy.slice(0,7);render()}
+ else if(b.dataset.cal){calView=b.dataset.cal;month=day.slice(0,7);render()}
+ else if(b.dataset.newday)edit('deadline','',{date:b.dataset.newday,vak:'',mins:60})
+ else if(b.dataset.step){const d=new Date(day+'T12:00'),n=+b.dataset.step;calView==='month'?d.setMonth(d.getMonth()+n,1):d.setDate(d.getDate()+n*(calView==='week'?7:1));day=iso(d);month=day.slice(0,7);render()}
  else if('city' in b.dataset){$('#dtitle').textContent='Plaats voor het weer';$('#fields').innerHTML=`<label>Gemeente of stad<input name="city" required value="${esc(cfg().city)}"></label>`;$('#form').onsubmit=()=>setCfg({city:new FormData($('#form')).get('city')});$('#dlg').showModal()}
  else if('go' in b.dataset)window.open('https://www.google.com/maps/dir/?api=1&travelmode=transit&origin='+encodeURIComponent(from)+'&destination='+encodeURIComponent(to),'_blank','noopener');
  else if(b.dataset.dup){const t=items[b.dataset.dup];save('i'+Date.now().toString(36),{...t,title:t.title+' (kopie)',done:false})}
@@ -289,7 +317,7 @@ document.addEventListener('input',e=>{if(e.target.id==='from')from=e.target.valu
 document.addEventListener('keydown',e=>{if(e.target.id==='quick'&&e.key==='Enter'&&e.target.value.trim()){save('i'+Date.now().toString(36),{type:'deadline',title:e.target.value.trim(),vak:flt.vak==='all'?'':flt.vak,date:'',mins:60,prio:'normaal',kind:'Taak'});$('#quick').focus()}});
 $('#q').oninput=search;
 document.addEventListener('click',e=>{if(e.target.closest('[data-hit]')){$('#q').value='';search()}});
-document.addEventListener('change',e=>{const t=e.target,v=t.type==='checkbox'?t.checked:t.value;if(t.id.startsWith('f-')){flt[t.id.slice(2)]=v;render()}if(t.dataset.pref)setCfg({[t.dataset.pref]:v})});
+document.addEventListener('change',e=>{const t=e.target,v=t.type==='checkbox'?t.checked:t.value;if(t.id.startsWith('f-')){flt[t.id.slice(2)]=v;render()}if(t.dataset.color)setCfg({custom:{...cfg().custom,[t.dataset.color]:v}});if(t.dataset.pref)setCfg({[t.dataset.pref]:v})});
 document.addEventListener('change',e=>{const k=e.target.dataset.check;if(k)save(k,{...items[k],done:e.target.checked})});
 addEventListener('hashchange',()=>{armed='';urlDraft='';render()});
 
