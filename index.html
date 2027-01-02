@@ -76,13 +76,16 @@ input:not([type=checkbox]),textarea,select{width:100%;background:var(--bg);borde
 .nums{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:14px}.nums b{font:700 1.8rem "Bricolage Grotesque",sans-serif;display:block}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(430px,92vw)}
 dialog label{display:block;margin:10px 0}
+#login{margin-left:auto;background:#f2a93b;border-color:#f2a93b;color:#2a1a00;font-weight:600}
+#auth{width:min(380px,92vw);padding:22px}#auth h2{margin-top:0}#auth button{min-height:42px}#auth .wide-btn{display:block;width:100%;margin-top:8px}
+#auth .or{text-align:center;color:var(--soft);font-size:.86rem;margin:14px 0 0}#au-msg:empty{display:none}#au-msg{color:var(--bad)}
 </style>
 </head>
 <body>
 <div class="wrap">
 <h1>Toledo 2.0</h1>
 <div class="meta" id="status" role="status">Je gegevens worden geladen…</div>
-<div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><a class="btn" href="https://notebook.google.com/" target="_blank" rel="noopener">NotebookLM</a><button id="impbtn">Vakken koppelen</button><button id="setbtn">Instellingen</button><button id="login" hidden>Inloggen met Google</button></div>
+<div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><a class="btn" href="https://notebook.google.com/" target="_blank" rel="noopener">NotebookLM</a><button id="impbtn">Vakken koppelen</button><button id="setbtn">Instellingen</button><button id="login" hidden>Inloggen</button></div>
 <input id="q" type="search" placeholder="Zoek in vakken, taken, notities en websites" aria-label="Zoeken"><div id="res"></div>
 <div class="meta" id="link"></div>
 <nav id="tabs"></nav>
@@ -93,6 +96,18 @@ dialog label{display:block;margin:10px 0}
 <div class="bar"><button class="main" value="ok">Bewaren</button><button type="button" id="cancel">Annuleren</button></div></form></dialog>
 <button class="main fab" data-add="deadline">+ Taak</button>
 <dialog id="set"></dialog>
+<dialog id="auth" aria-labelledby="au-title"><h2 id="au-title">Inloggen</h2>
+<button type="button" class="wide-btn" id="au-google">Doorgaan met Google</button>
+<p class="or">of met je e-mailadres</p>
+<form id="au-form">
+<label>E-mailadres<input id="au-email" type="email" autocomplete="email" required></label>
+<label>Wachtwoord<input id="au-pw" type="password" autocomplete="current-password" minlength="6" required></label>
+<p id="au-msg" role="alert"></p>
+<button class="main wide-btn" value="in">Inloggen</button>
+<button class="wide-btn" value="new">Account aanmaken</button>
+</form>
+<button type="button" class="wide-btn icon" id="au-reset">Wachtwoord vergeten?</button>
+<button type="button" class="wide-btn" id="au-close">Annuleren</button></dialog>
 <dialog id="err"><form method="dialog"><h2>Geen verbinding met de extensie</h2><p>Deze actie heeft Toledo Organizer nodig. Controleer in chrome://extensions of de extensie aan staat, ververs deze pagina en probeer opnieuw.</p><button class="main">Sluiten</button></form></dialog>
 <script>
 const $=s=>document.querySelector(s);
@@ -499,9 +514,35 @@ async function startCloud(){
   const db=F.initializeFirestore(app,{ignoreUndefinedProperties:true,localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
   const btn=$('#login');let stop=null;
   btn.hidden=false;
+  const dlg=$('#auth'),msg=t=>$('#au-msg').textContent=t;
+  const ERRORS={
+   'auth/invalid-credential':'E-mailadres of wachtwoord klopt niet.',
+   'auth/invalid-email':'Dit is geen geldig e-mailadres.',
+   'auth/email-already-in-use':'Er bestaat al een account met dit e-mailadres. Log in, eventueel met Google.',
+   'auth/weak-password':'Kies een wachtwoord van minstens 6 tekens.',
+   'auth/too-many-requests':'Te veel pogingen. Probeer het later opnieuw.',
+   'auth/operation-not-allowed':'Deze manier van inloggen staat nog uit in Firebase.',
+   'auth/popup-blocked':'Je browser blokkeerde het Google-venster. Sta pop-ups toe.',
+   'auth/network-request-failed':'Geen verbinding. Controleer je internet.'};
+  const run=async f=>{
+   msg('');
+   try{await f()}catch(e){if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')msg(ERRORS[e.code]||'Inloggen is niet gelukt ('+(e.code||e.message)+').')}
+  };
+  auth.languageCode='nl';
+  $('#au-google').onclick=()=>run(()=>U.signInWithPopup(auth,new U.GoogleAuthProvider()));
+  $('#au-form').onsubmit=e=>{
+   e.preventDefault();
+   const make=e.submitter?.value==='new',email=$('#au-email').value.trim(),pw=$('#au-pw').value;
+   run(()=>(make?U.createUserWithEmailAndPassword:U.signInWithEmailAndPassword)(auth,email,pw));
+  };
+  $('#au-reset').onclick=()=>{
+   if(!$('#au-email').reportValidity()||!$('#au-email').value)return msg('Vul eerst je e-mailadres in.');
+   run(async()=>{await U.sendPasswordResetEmail(auth,$('#au-email').value.trim());msg('Als er een account bestaat, krijg je een e-mail. Kijk ook bij spam.')});
+  };
+  $('#au-close').onclick=()=>dlg.close();
   btn.onclick=async()=>{
    try{
-    if(!auth.currentUser){await U.signInWithPopup(auth,new U.GoogleAuthProvider());return}
+    if(!auth.currentUser){$('#au-form').reset();msg('');dlg.showModal();return}
     flag('planner',JSON.stringify(items));flag('plannerSyncId',null);flag('plannerCloud',null);
     await U.signOut(auth);location.reload();
    }catch(e){status('Inloggen is niet gelukt ('+(e.code||e.message)+').')}
@@ -513,6 +554,7 @@ async function startCloud(){
     if(cloudUid||was){flag('plannerSyncId',null);cloudUid='';col=null;flag('plannerCloud',null);local()}
     return;
    }
+   dlg.close();$('#au-form').reset();
    btn.textContent='Uitloggen ('+(user.displayName||user.email)+')';
    cloudUid=user.uid;fresh=false;ready=false;flag('plannerCloud','1');status('Je account wordt geladen…');
    const ref=F.collection(db,'users',user.uid,'items');
