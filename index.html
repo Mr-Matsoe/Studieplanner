@@ -942,25 +942,27 @@ const wait=setInterval(()=>{if(!fb)return;clearInterval(wait);fb.F.onSnapshot(fb
 render();
 })();
 </script>
-<dialog id="pe"><form id="pf"><h2>Pop-up</h2><label>Titel<input name="title" maxlength="100" required></label><label>Bericht<textarea name="text" rows="5" required></textarea></label><label>Voor wie<select name="uid" style="width:100%"></select></label><p class="au-msg" id="pm"></p><div class="bar"><button class="main">Opslaan</button><button type="button" data-p="shut">Annuleren</button></div></form></dialog>
+<dialog id="pe"><form id="pf"><h2>Pop-up</h2><label>Titel<input name="title" maxlength="100" required></label><label>Bericht<textarea name="text" rows="5" required></textarea></label><label>Gepubliceerd door<input name="by" maxlength="60" required></label><label>Voor wie<select name="uid" style="width:100%"></select></label><p class="au-msg" id="pm"></p><div class="bar"><button class="main">Opslaan</button><button type="button" data-p="shut">Annuleren</button></div></form></dialog>
 <dialog id="pshow"></dialog>
 <script>
 (()=>{
+const WHO={all:'Iedereen',in:'Ingelogde mensen',out:'Niet-ingelogde mensen'};
 let glob=[],own=[],editing=null,key='',stop=null,started=false;
 const everyone=()=>[...glob.map(p=>({...p,col:'popups'})),...own.map(p=>({...p,col:'userpopups'}))].sort((a,b)=>(b.created||0)-(a.created||0));
 const head=p=>p.title||p.titel||'(zonder titel)',body=p=>p.text||p.message||p.body||'';
 const docs=s=>s.docs.map(d=>({...d.data(),id:d.id}));
 const fail=e=>alert('Dat is niet gelukt ('+(e.code||e.message)+').');
 function list(){
- $('#pops').innerHTML=everyone().map(p=>`<div class="row"><div class="body"><b>${esc(head(p))}</b>${p.active===false?' <span class="late">uit</span>':''}<div class="meta">${p.col==='popups'?'Iedereen':'Voor '+esc(users.find(u=>u.id===p.uid)?.email||p.uid)}${p.sent?', verstuurd op '+when(p.sent):''}\n${esc(body(p))}</div></div><div>${[['send','Send'],['edit','Aanpassen'],['toggle',p.active===false?'Aanzetten':'Uitzetten'],['del','Verwijderen']].map(([a,n])=>`<button data-p="${a}" data-id="${esc(p.id)}">${n}</button> `).join('')}</div></div>`).join('')||'<p class="empty">Nog geen pop-ups.</p>';
+ $('#pops').innerHTML=everyone().map(p=>`<div class="row"><div class="body"><b>${esc(head(p))}</b>${p.active===false?' <span class="late">uit</span>':''}<div class="meta">${p.col==='popups'?WHO[p.audience||'all']:'Voor '+esc(users.find(u=>u.id===p.uid)?.email||p.uid)}${p.by?', door '+esc(p.by):''}${p.sent?', verstuurd op '+when(p.sent):''}\n${esc(body(p))}</div></div><div>${[['send','Send'],['edit','Aanpassen'],['toggle',p.active===false?'Aanzetten':'Uitzetten'],['del','Verwijderen']].map(([a,n])=>`<button data-p="${a}" data-id="${esc(p.id)}">${n}</button> `).join('')}</div></div>`).join('')||'<p class="empty">Nog geen pop-ups.</p>';
 }
 function maybePop(){
  if(window.isMuted?.())return;
  if(!ready||$('#home-page').hidden||document.querySelector('dialog[open]'))return;
  const uid=fb?.auth.currentUser?.uid;
- const p=everyone().find(p=>p.active!==false&&(p.col==='popups'||p.uid===uid)&&(p.sent||p.created||1)>Number(flag('pop-'+p.id)||0));
+ if(!fb||(!uid&&flag('plannerCloud')))return;
+ const p=everyone().find(p=>p.active!==false&&(p.col==='popups'?(p.audience==='in'?!!uid:p.audience==='out'?!uid:true):p.uid===uid)&&(p.sent||p.created||1)>Number(flag('pop-'+p.id)||0));
  if(!p)return;
- $('#pshow').innerHTML=`<h2>${esc(head(p))}</h2><p style="white-space:pre-wrap">${esc(body(p))}</p><button class="main" data-p="ok">Oké</button>`;
+ $('#pshow').innerHTML=`<h2>${esc(head(p))}</h2>${p.by?`<p class="meta">Gepubliceerd door ${esc(p.by)}</p>`:''}<p style="white-space:pre-wrap">${esc(body(p))}</p><button class="main" data-p="ok">Oké</button>`;
  flag('pop-'+p.id,Date.now());$('#pshow').showModal();
 }
 $('#admin-page h2:nth-of-type(2)').insertAdjacentHTML('beforebegin','<h2>Pop-ups</h2><div class="bar"><button class="main" data-p="new">+ Nieuwe pop-up</button></div><div id="pops"></div><h2>Lock-in en quotes</h2><div class="bar"><button data-x="edit">Quotes en badges beheren</button></div>');
@@ -980,16 +982,27 @@ setInterval(()=>{
 function open(p){
  editing=p;const f=$('#pf').elements;
  $('#pf').reset();$('#pm').textContent='';
- f.uid.innerHTML='<option value="">Iedereen</option>'+users.map(u=>`<option value="${esc(u.id)}">${esc(u.email||u.id)}</option>`).join('');
- if(p){f.title.value=head(p);f.text.value=body(p);f.uid.value=p.uid||''}
- f.uid.disabled=!!p;$('#pe').showModal();
+ f.uid.innerHTML=Object.entries(WHO).map(([k,n])=>`<option value="${k==='all'?'':'@'+k}">${n}</option>`).join('')+users.map(u=>`<option value="${esc(u.id)}">${esc(u.email||u.id)}</option>`).join('');
+ f.by.value=p?p.by||'':flag('newsBy')||'';
+ if(p){f.title.value=head(p);f.text.value=body(p);f.uid.value=p.uid||(p.audience&&p.audience!=='all'?'@'+p.audience:'')}
+$('#pe').showModal();
 }
 $('#pf').onsubmit=async e=>{
  e.preventDefault();
- const f=$('#pf').elements,title=f.title.value.trim(),text=f.text.value.trim(),uid=f.uid.value,{F,db}=fb;
+ const f=$('#pf').elements,title=f.title.value.trim(),text=f.text.value.trim(),by=f.by.value.trim(),who=f.uid.value,{F,db}=fb;
+ if(!title||!text||!by){$('#pm').textContent='Vul een titel, bericht en naam in.';return}
+ const personal=who&&!who.startsWith('@'),col=personal?'userpopups':'popups';
+ const data={title,text,by,...(personal?{uid:who}:{audience:who.slice(1)||'all'})};
  try{
-  if(editing)await F.updateDoc(F.doc(db,editing.col,editing.id),{title,text});
-  else await F.addDoc(F.collection(db,uid?'userpopups':'popups'),{title,text,...(uid&&{uid}),active:true,created:Date.now(),sent:Date.now()});
+  if(editing&&editing.col===col)await F.updateDoc(F.doc(db,col,editing.id),data);
+  else{
+   // nieuw, of verplaatst tussen algemene en persoonlijke pop-ups
+   const batch=F.writeBatch(db);
+   batch.set(F.doc(F.collection(db,col)),{...data,active:editing?editing.active!==false:true,created:editing?.created||Date.now(),sent:editing?editing.sent||0:Date.now()});
+   if(editing)batch.delete(F.doc(db,editing.col,editing.id));
+   await batch.commit();
+  }
+  flag('newsBy',by);
   $('#pe').close();
  }catch(err){$('#pm').textContent='Opslaan is niet gelukt ('+(err.code||err.message)+').'}
 };
