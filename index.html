@@ -855,7 +855,7 @@ const DEF={quotes:SPREUK.map((q,i)=>({q,a:i<66?'Nederlands spreekwoord':'Toledo 
 let cfgX=DEF,t={phase:'focus',left:1500,end:0,focus:25,rest:5};
 const data=()=>({type:'extra',title:'',log:[],got:{},favs:[],...items.extra});
 const put=c=>save('extra',{...data(),...c});
-const muted=()=>t.end&&flag('mute')!=='0';
+const muted=()=>t.end&&flag('mute')!=='0';window.isMuted=muted;
 const news0=maybeNews;maybeNews=()=>{if(!muted())news0()};
 const dayNo=d=>Math.round(Date.parse(d)/864e5);
 function stats(){
@@ -926,22 +926,89 @@ document.addEventListener('click',async e=>{
   try{await fb.F.setDoc(fb.F.doc(fb.db,'site','extras'),{quotes,badges});$('#xed').close()}catch(err){$('#xm').textContent='Opslaan is niet gelukt ('+(err.code||err.message)+').'}
  }
 });
-$('#admin-page').insertAdjacentHTML('afterbegin','<p><button data-wipe-news>Nieuwsgeschiedenis wissen</button></p>');
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-wipe-news]');if(!b||!isAdmin)return;
- if(!news.length)return auMsg('Er is geen nieuws om te wissen.');
+ if(!news.length)return;
  if(!confirm('Alle '+news.length+' nieuwsberichten voor iedereen verwijderen? Dit kan je niet ongedaan maken.'))return;
- b.disabled=true;auMsg('Bezig met wissen…');
+ b.disabled=true;
  try{
   const{F,db}=fb,ids=news.map(n=>n.id);
   for(let i=0;i<ids.length;i+=400){const batch=F.writeBatch(db);ids.slice(i,i+400).forEach(id=>batch.delete(F.doc(db,'news',id)));await batch.commit()}
-  auMsg('De nieuwsgeschiedenis is gewist.');
- }catch(err){auMsg('Wissen is niet gelukt ('+(err.code||err.message)+').')}
+  alert('De nieuwsgeschiedenis is gewist.');
+ }catch(err){alert('Wissen is niet gelukt ('+(err.code||err.message)+').')}
  b.disabled=false;
 });
-$('#admin-page').insertAdjacentHTML('afterbegin','<p><button class="main" data-x="edit">Quotes en badges beheren</button></p>');
 const wait=setInterval(()=>{if(!fb)return;clearInterval(wait);fb.F.onSnapshot(fb.F.doc(fb.db,'site','extras'),s=>{cfgX={...DEF,...s.data()};if(!$('#home-page').hidden&&!$('#dlg').open)render()},()=>{})},500);
 render();
+})();
+</script>
+<dialog id="pe"><form id="pf"><h2>Pop-up</h2><label>Titel<input name="title" maxlength="100" required></label><label>Bericht<textarea name="text" rows="5" required></textarea></label><label>Voor wie<select name="uid" style="width:100%"></select></label><p class="au-msg" id="pm"></p><div class="bar"><button class="main">Opslaan</button><button type="button" data-p="shut">Annuleren</button></div></form></dialog>
+<dialog id="pshow"></dialog>
+<script>
+(()=>{
+let glob=[],own=[],editing=null,key='',stop=null,started=false;
+const everyone=()=>[...glob.map(p=>({...p,col:'popups'})),...own.map(p=>({...p,col:'userpopups'}))].sort((a,b)=>(b.created||0)-(a.created||0));
+const head=p=>p.title||p.titel||'(zonder titel)',body=p=>p.text||p.message||p.body||'';
+const docs=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+const fail=e=>alert('Dat is niet gelukt ('+(e.code||e.message)+').');
+function list(){
+ $('#pops').innerHTML=everyone().map(p=>`<div class="row"><div class="body"><b>${esc(head(p))}</b>${p.active===false?' <span class="late">uit</span>':''}<div class="meta">${p.col==='popups'?'Iedereen':'Voor '+esc(users.find(u=>u.id===p.uid)?.email||p.uid)}${p.sent?', verstuurd op '+when(p.sent):''}\n${esc(body(p))}</div></div><div>${[['send','Send'],['edit','Aanpassen'],['toggle',p.active===false?'Aanzetten':'Uitzetten'],['del','Verwijderen']].map(([a,n])=>`<button data-p="${a}" data-id="${esc(p.id)}">${n}</button> `).join('')}</div></div>`).join('')||'<p class="empty">Nog geen pop-ups.</p>';
+}
+function maybePop(){
+ if(window.isMuted?.())return;
+ if(!ready||$('#home-page').hidden||document.querySelector('dialog[open]'))return;
+ const uid=fb?.auth.currentUser?.uid;
+ const p=everyone().find(p=>p.active!==false&&(p.col==='popups'||p.uid===uid)&&(p.sent||p.created||1)>Number(flag('pop-'+p.id)||0));
+ if(!p)return;
+ $('#pshow').innerHTML=`<h2>${esc(head(p))}</h2><p style="white-space:pre-wrap">${esc(body(p))}</p><button class="main" data-p="ok">Oké</button>`;
+ flag('pop-'+p.id,Date.now());$('#pshow').showModal();
+}
+$('#admin-page h2:nth-of-type(2)').insertAdjacentHTML('beforebegin','<h2>Pop-ups</h2><div class="bar"><button class="main" data-p="new">+ Nieuwe pop-up</button></div><div id="pops"></div><h2>Lock-in en quotes</h2><div class="bar"><button data-x="edit">Quotes en badges beheren</button></div>');
+$('#newslist').insertAdjacentHTML('afterend','<p><button id="wipenews" data-wipe-news hidden>Hele nieuwsgeschiedenis wissen</button></p>');
+const nl=newsList;newsList=()=>{nl();$('#wipenews').hidden=!isAdmin||!news.length};
+setInterval(()=>{
+ if(!fb)return;
+ const{F,db,auth}=fb;
+ if(!started){started=true;F.onSnapshot(F.collection(db,'popups'),s=>{glob=docs(s);list()},()=>{})}
+ const uid=auth.currentUser?.uid||'',k=uid+isAdmin;
+ if(k!==key){
+  key=k;stop?.();stop=null;own=[];list();
+  if(uid){const ref=F.collection(db,'userpopups');stop=F.onSnapshot(isAdmin?ref:F.query(ref,F.where('uid','==',uid)),s=>{own=docs(s);list()},()=>{})}
+ }
+ maybePop();
+},1500);
+function open(p){
+ editing=p;const f=$('#pf').elements;
+ $('#pf').reset();$('#pm').textContent='';
+ f.uid.innerHTML='<option value="">Iedereen</option>'+users.map(u=>`<option value="${esc(u.id)}">${esc(u.email||u.id)}</option>`).join('');
+ if(p){f.title.value=head(p);f.text.value=body(p);f.uid.value=p.uid||''}
+ f.uid.disabled=!!p;$('#pe').showModal();
+}
+$('#pf').onsubmit=async e=>{
+ e.preventDefault();
+ const f=$('#pf').elements,title=f.title.value.trim(),text=f.text.value.trim(),uid=f.uid.value,{F,db}=fb;
+ try{
+  if(editing)await F.updateDoc(F.doc(db,editing.col,editing.id),{title,text});
+  else await F.addDoc(F.collection(db,uid?'userpopups':'popups'),{title,text,...(uid&&{uid}),active:true,created:Date.now(),sent:Date.now()});
+  $('#pe').close();
+ }catch(err){$('#pm').textContent='Opslaan is niet gelukt ('+(err.code||err.message)+').'}
+};
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-p]');if(!b)return;
+ const a=b.dataset.p;
+ if(a==='ok')return $('#pshow').close();
+ if(a==='shut')return $('#pe').close();
+ if(!isAdmin)return;
+ if(a==='new')return open(null);
+ const p=everyone().find(x=>x.id===b.dataset.id);if(!p)return;
+ const ref=fb.F.doc(fb.db,p.col,p.id);
+ try{
+  if(a==='edit')open(p);
+  if(a==='send')await fb.F.updateDoc(ref,{sent:Date.now(),active:true});
+  if(a==='toggle')await fb.F.updateDoc(ref,{active:p.active===false});
+  if(a==='del'&&confirm('Deze pop-up verwijderen?'))await fb.F.deleteDoc(ref);
+ }catch(err){fail(err)}
+});
 })();
 </script>
 </body>
