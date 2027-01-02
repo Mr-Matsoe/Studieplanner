@@ -76,39 +76,42 @@ input:not([type=checkbox]),textarea,select{width:100%;background:var(--bg);borde
 .nums{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:14px}.nums b{font:700 1.8rem "Bricolage Grotesque",sans-serif;display:block}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(430px,92vw)}
 dialog label{display:block;margin:10px 0}
-#login{margin-left:auto;background:#f2a93b;border-color:#f2a93b;color:#2a1a00;font-weight:600}
-#auth{width:min(380px,92vw);padding:22px}#auth h2{margin-top:0}#auth button{min-height:42px}#auth .wide-btn{display:block;width:100%;margin-top:8px}
-#auth .or{text-align:center;color:var(--soft);font-size:.86rem;margin:14px 0 0}#au-msg:empty{display:none}#au-msg{color:var(--bad)}
+.acct{margin-left:auto;display:flex;gap:6px}#gear{font-size:1.15rem;line-height:1;padding:6px 10px}
+#login{background:#f2a93b;border-color:#f2a93b;color:#2a1a00;font-weight:600}
+.page{max-width:440px;margin:0 auto}.page[hidden]{display:none}.page label{display:block;margin:10px 0}.page button{min-height:42px}
+.wide-btn{display:block;width:100%;margin-top:8px}.or{text-align:center;color:var(--soft);font-size:.86rem}.au-msg{color:var(--bad)}.au-msg:empty{display:none}
+body.sub .fab{display:none}
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="home-page">
 <h1>Toledo 2.0</h1>
 <div class="meta" id="status" role="status">Je gegevens worden geladen…</div>
-<div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><a class="btn" href="https://notebook.google.com/" target="_blank" rel="noopener">NotebookLM</a><button id="impbtn">Vakken koppelen</button><button id="setbtn">Instellingen</button><button id="login" hidden>Inloggen</button></div>
+<div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><a class="btn" href="https://notebook.google.com/" target="_blank" rel="noopener">NotebookLM</a><button id="impbtn">Vakken koppelen</button><button id="setbtn">Instellingen</button><span class="acct"><button id="login">Inloggen</button><button id="gear" title="Accountinstellingen" aria-label="Accountinstellingen">&#9881;&#65038;</button></span></div>
 <input id="q" type="search" placeholder="Zoek in vakken, taken, notities en websites" aria-label="Zoeken"><div id="res"></div>
 <div class="meta" id="link"></div>
 <nav id="tabs"></nav>
 <div id="laybar" hidden><span class="meta">Sleep om te verplaatsen, trek aan ◢ voor de grootte</span><button data-lay="reset">Standaard</button><button data-lay="cancel">Annuleren</button><button class="main" data-lay="save">Opslaan</button></div>
 <main id="view"></main>
 </div>
-<dialog id="dlg"><form id="form" method="dialog"><h2 id="dtitle"></h2><div id="fields"></div>
-<div class="bar"><button class="main" value="ok">Bewaren</button><button type="button" id="cancel">Annuleren</button></div></form></dialog>
-<button class="main fab" data-add="deadline">+ Taak</button>
-<dialog id="set"></dialog>
-<dialog id="auth" aria-labelledby="au-title"><h2 id="au-title">Inloggen</h2>
-<button type="button" class="wide-btn" id="au-google">Doorgaan met Google</button>
+<div class="wrap page" id="login-page" hidden><p><a class="btn" href="#home">Terug</a></p><h1>Inloggen</h1>
+<button class="wide-btn" data-au-in="google.com">Doorgaan met Google</button>
+<button class="wide-btn" data-au-in="microsoft.com">Doorgaan met Microsoft</button>
+<button class="wide-btn" data-au-in="apple.com">Doorgaan met Apple</button>
 <p class="or">of met je e-mailadres</p>
 <form id="au-form">
 <label>E-mailadres<input id="au-email" type="email" autocomplete="email" required></label>
 <label>Wachtwoord<input id="au-pw" type="password" autocomplete="current-password" minlength="6" required></label>
-<p id="au-msg" role="alert"></p>
-<button class="main wide-btn" value="in">Inloggen</button>
-<button class="wide-btn" value="new">Account aanmaken</button>
+<button class="main wide-btn" value="in">Inloggen</button><button class="wide-btn" value="new">Account aanmaken</button>
 </form>
-<button type="button" class="wide-btn icon" id="au-reset">Wachtwoord vergeten?</button>
-<button type="button" class="wide-btn" id="au-close">Annuleren</button></dialog>
-<dialog id="err"><form method="dialog"><h2>Geen verbinding met de extensie</h2><p>Deze actie heeft Toledo Organizer nodig. Controleer in chrome://extensions of de extensie aan staat, ververs deze pagina en probeer opnieuw.</p><button class="main">Sluiten</button></form></dialog>
+<button class="wide-btn icon" id="au-reset">Wachtwoord vergeten?</button>
+<p class="au-msg" role="alert"></p></div>
+<div class="wrap page" id="account-page" hidden><p><a class="btn" href="#home">Terug</a></p><h1>Account</h1><div id="account"></div><p class="au-msg" role="alert"></p></div>
+<dialog id="dlg"><form id="form" method="dialog"><h2 id="dtitle"></h2><div id="fields"></div>
+<div class="bar"><button class="main" value="ok">Bewaren</button><button type="button" id="cancel">Annuleren</button></div></form></dialog>
+<button class="main fab" data-add="deadline">+ Taak</button>
+<dialog id="set"></dialog>
+
 <script>
 const $=s=>document.querySelector(s);
 const COLORS=['#3346c4','#0f7b6c','#b0446b','#9a5b00','#6d3fb5','#1e6fa8'];
@@ -163,7 +166,7 @@ const showLink=()=>{$('#link').textContent=linked};
 function sync(){
  clearTimeout(syncTimer);
  syncTimer=setTimeout(()=>{
-  if(!ready||(cloudUid&&!fresh))return;
+  if(!ready||(cloudUid&&!fresh)||flag('plannerPaused'))return;
   let device;
   try{device=localStorage.getItem('plannerSyncId');if(!device){device=Date.now().toString(36)+Math.random().toString(36).slice(2);localStorage.setItem('plannerSyncId',device)}}catch(e){return}
   postMessage({from:'planner',items,device:cloudUid?device+'-'+cloudUid:device},location.origin);
@@ -179,10 +182,11 @@ function askExt(){
  });
 }
 const noExt=()=>{if(!$('#err').open)$('#err').showModal()};
-setInterval(()=>{if(ready)askExt()},30000);
+setInterval(()=>{if(ready&&!flag('plannerPaused'))askExt()},30000);
 const GATED='#impbtn,[data-import],[data-importall],[data-merge],[data-unlink]';
 document.addEventListener('click',e=>{
  const b=e.target.closest(GATED);if(!b||!ready)return;
+ if(flag('plannerPaused')){e.preventDefault();e.stopPropagation();location.hash='inloggen';return}
  if(b.dataset.ok){delete b.dataset.ok;return}
  e.preventDefault();e.stopPropagation();
  const again=b.dataset.unlink?`[data-unlink="${b.dataset.unlink}"]`:'';
@@ -504,6 +508,90 @@ let cloudUid='',fresh=false;
 const FIREBASE={apiKey:"AIzaSyAZ3_GuYKwX2nGLpndNC25WrrtcLAvUnng",authDomain:"toledo-2.firebaseapp.com",projectId:"toledo-2",storageBucket:"toledo-2.firebasestorage.app",messagingSenderId:"957121748494",appId:"1:957121748494:web:5d444b35e90eab6e5fe65f"};
 const flag=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){return null}};
 
+const PROVIDERS={'google.com':'Google','microsoft.com':'Microsoft','apple.com':'Apple',password:'E-mail en wachtwoord'};
+const ERRORS={
+ 'auth/invalid-credential':'E-mailadres of wachtwoord klopt niet.',
+ 'auth/invalid-email':'Dit is geen geldig e-mailadres.',
+ 'auth/email-already-in-use':'Er bestaat al een account met dit e-mailadres.',
+ 'auth/account-exists-with-different-credential':'Er bestaat al een account met dit e-mailadres. Log in zoals de vorige keer en koppel deze manier daarna via het tandwieltje.',
+ 'auth/credential-already-in-use':'Dit hoort al bij een ander account en kan daarom niet gekoppeld worden.',
+ 'auth/requires-recent-login':'Log eerst uit en opnieuw in, en probeer het dan nog eens.',
+ 'auth/weak-password':'Kies een wachtwoord van minstens 6 tekens.',
+ 'auth/too-many-requests':'Te veel pogingen. Probeer het later opnieuw.',
+ 'auth/operation-not-allowed':'Deze manier van inloggen staat nog uit in Firebase.',
+ 'auth/popup-blocked':'Je browser blokkeerde het inlogvenster. Sta pop-ups toe.',
+ 'auth/network-request-failed':'Geen verbinding. Controleer je internet.'};
+let fb=null;
+const auMsg=t=>document.querySelectorAll('.au-msg').forEach(n=>n.textContent=t);
+const run=async f=>{
+ auMsg('');
+ if(!fb)return auMsg('Inloggen wordt nog geladen. Probeer zo opnieuw.');
+ try{await f()}catch(e){if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')auMsg(ERRORS[e.code]||'Dat is niet gelukt ('+(e.code||e.message)+').')}
+};
+function provider(id){
+ if(id==='google.com')return new fb.U.GoogleAuthProvider();
+ const p=new fb.U.OAuthProvider(id);
+ if(id==='apple.com'){p.addScope('email');p.addScope('name')}
+ return p;
+}
+function accountPage(){
+ const user=fb?.auth.currentUser;
+ if(!user){$('#account').innerHTML='<p>Log eerst in om je account te beheren.</p><a class="btn main" href="#inloggen">Inloggen</a>';return}
+ const have=user.providerData.map(p=>p.providerId);
+ $('#account').innerHTML=`<p class="meta">${esc(user.email||'')}</p><h2>Gekoppelde manieren om in te loggen</h2>`+Object.entries(PROVIDERS).map(([id,name])=>{
+  const on=have.includes(id);
+  const action=on?`<button data-au-off="${id}" ${have.length<2?'disabled title="Dit is je enige manier om in te loggen"':''}>Ontkoppelen</button>`:id==='password'?'':`<button class="main" data-au-link="${id}">Koppelen</button>`;
+  return `<div class="row"><div class="body"><b>${name}</b><div class="meta">${on?'Gekoppeld':'Niet gekoppeld'}</div></div>${action}</div>`;
+ }).join('')+(have.includes('password')?'':`<form id="au-add"><label>E-mailadres<input name="email" type="email" value="${esc(user.email||'')}" required></label><label>Nieuw wachtwoord<input name="pw" type="password" autocomplete="new-password" minlength="6" required></label><button class="main wide-btn">Wachtwoord koppelen</button></form>`);
+}
+function showPage(){
+ const login=location.hash==='#inloggen',account=location.hash==='#account';
+ if(login&&fb?.auth.currentUser){location.replace('#home');return}
+ $('#home-page').hidden=login||account;$('#login-page').hidden=!login;$('#account-page').hidden=!account;
+ document.body.classList.toggle('sub',login||account);
+ auMsg('');
+ if(account)accountPage();
+ if(login||account)scrollTo(0,0);else render();
+}
+addEventListener('hashchange',showPage);
+$('#login').onclick=()=>{
+ if(!fb?.auth.currentUser){location.hash='inloggen';return}
+ fb.logout().catch(e=>status('Uitloggen is niet gelukt ('+(e.code||e.message)+').'));
+};
+$('#gear').onclick=()=>{location.hash='account'};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-au-in],[data-au-link],[data-au-off]');if(!b)return;
+ const{auIn,auLink,auOff}=b.dataset;
+ run(async()=>{
+  if(auIn)return fb.U.signInWithPopup(fb.auth,provider(auIn));
+  if(auLink)await fb.U.linkWithPopup(fb.auth.currentUser,provider(auLink));
+  else await fb.U.unlink(fb.auth.currentUser,auOff);
+  accountPage();
+ });
+});
+document.addEventListener('submit',e=>{
+ if(e.target.id==='au-add'){
+  e.preventDefault();const f=e.target.elements;
+  run(async()=>{await fb.U.linkWithCredential(fb.auth.currentUser,fb.U.EmailAuthProvider.credential(f.email.value.trim(),f.pw.value));accountPage()});
+ }
+ if(e.target.id==='au-form'){
+  e.preventDefault();const make=e.submitter?.value==='new';
+  run(()=>fb.U[make?'createUserWithEmailAndPassword':'signInWithEmailAndPassword'](fb.auth,$('#au-email').value.trim(),$('#au-pw').value));
+ }
+});
+$('#au-reset').onclick=()=>{
+ const m=$('#au-email');
+ if(!m.value||!m.checkValidity())return auMsg('Vul eerst een geldig e-mailadres in.');
+ run(async()=>{await fb.U.sendPasswordResetEmail(fb.auth,m.value.trim());auMsg('Als er een account bestaat, krijg je een e-mail. Kijk ook bij spam.')});
+};
+// Na uitloggen alles terug naar standaard: herladen zonder de gegevens van het account.
+function wipe(){
+ flag('planner',null);flag('plannerCloud',null);flag('plannerPaused','1');
+ history.replaceState(null,'',location.pathname+location.search+'#home');
+ location.reload();
+}
+showPage();
+
 async function startCloud(){
  const was=flag('plannerCloud');
  if(was)status('Je account wordt geladen…');else local();
@@ -513,49 +601,21 @@ async function startCloud(){
   const app=A.initializeApp(FIREBASE),auth=U.getAuth(app);
   const db=F.initializeFirestore(app,{ignoreUndefinedProperties:true,localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
   const btn=$('#login');let stop=null;
-  btn.hidden=false;
-  const dlg=$('#auth'),msg=t=>$('#au-msg').textContent=t;
-  const ERRORS={
-   'auth/invalid-credential':'E-mailadres of wachtwoord klopt niet.',
-   'auth/invalid-email':'Dit is geen geldig e-mailadres.',
-   'auth/email-already-in-use':'Er bestaat al een account met dit e-mailadres. Log in, eventueel met Google.',
-   'auth/weak-password':'Kies een wachtwoord van minstens 6 tekens.',
-   'auth/too-many-requests':'Te veel pogingen. Probeer het later opnieuw.',
-   'auth/operation-not-allowed':'Deze manier van inloggen staat nog uit in Firebase.',
-   'auth/popup-blocked':'Je browser blokkeerde het Google-venster. Sta pop-ups toe.',
-   'auth/network-request-failed':'Geen verbinding. Controleer je internet.'};
-  const run=async f=>{
-   msg('');
-   try{await f()}catch(e){if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')msg(ERRORS[e.code]||'Inloggen is niet gelukt ('+(e.code||e.message)+').')}
-  };
   auth.languageCode='nl';
-  $('#au-google').onclick=()=>run(()=>U.signInWithPopup(auth,new U.GoogleAuthProvider()));
-  $('#au-form').onsubmit=e=>{
-   e.preventDefault();
-   const make=e.submitter?.value==='new',email=$('#au-email').value.trim(),pw=$('#au-pw').value;
-   run(()=>(make?U.createUserWithEmailAndPassword:U.signInWithEmailAndPassword)(auth,email,pw));
-  };
-  $('#au-reset').onclick=()=>{
-   if(!$('#au-email').reportValidity()||!$('#au-email').value)return msg('Vul eerst je e-mailadres in.');
-   run(async()=>{await U.sendPasswordResetEmail(auth,$('#au-email').value.trim());msg('Als er een account bestaat, krijg je een e-mail. Kijk ook bij spam.')});
-  };
-  $('#au-close').onclick=()=>dlg.close();
-  btn.onclick=async()=>{
-   try{
-    if(!auth.currentUser){$('#au-form').reset();msg('');dlg.showModal();return}
-    flag('planner',JSON.stringify(items));flag('plannerSyncId',null);flag('plannerCloud',null);
-    await U.signOut(auth);location.reload();
-   }catch(e){status('Inloggen is niet gelukt ('+(e.code||e.message)+').')}
-  };
+  fb={U,auth,logout:async()=>{
+   const saved=await Promise.race([F.waitForPendingWrites(db).then(()=>true),new Promise(r=>setTimeout(()=>r(false),4000))]);
+   if(!saved&&!confirm('Nog niet alles is bewaard in je account. Toch uitloggen?'))return;
+   await U.signOut(auth);
+  }};
   U.onAuthStateChanged(auth,user=>{
    stop?.();stop=null;
    if(!user){
-    btn.textContent='Inloggen met Google';
-    if(cloudUid||was){flag('plannerSyncId',null);cloudUid='';col=null;flag('plannerCloud',null);local()}
-    return;
+    btn.textContent='Inloggen';
+    if(cloudUid||was)return wipe();
+    showPage();return;
    }
-   dlg.close();$('#au-form').reset();
-   btn.textContent='Uitloggen ('+(user.displayName||user.email)+')';
+   btn.textContent='Uitloggen';flag('plannerPaused',null);
+   showPage();
    cloudUid=user.uid;fresh=false;ready=false;flag('plannerCloud','1');status('Je account wordt geladen…');
    const ref=F.collection(db,'users',user.uid,'items');
    col={doc:id=>({set:v=>F.setDoc(F.doc(ref,id),v),delete:()=>F.deleteDoc(F.doc(ref,id))})};
@@ -577,7 +637,7 @@ async function startCloud(){
     sync();
    },e=>status('Je gegevens konden niet geladen worden ('+e.code+'). Controleer de databaseregels in Firebase.'));
   });
- }catch(e){status('Inloggen is nu niet beschikbaar. Controleer je verbinding en ververs de pagina.')}
+ }catch(e){const t='Inloggen is nu niet beschikbaar. Controleer je verbinding en ververs de pagina.';status(t);auMsg(t)}
 }
 
 function local(){
