@@ -30,6 +30,8 @@ section,.btn,button{border-radius:12px}
 :root[data-skin=zonsondergang]{color-scheme:light;--bg:#fff0e6;--card:#fffaf7;--ink:#41200f;--soft:#85604d;--line:#f5d3bd;--acc:#c2491d;--on:#fff}
 :root[data-skin=koffie]{color-scheme:dark;--bg:#231a15;--card:#33261f;--ink:#f4e9df;--soft:#c0a998;--line:#52403a;--acc:#dcae84;--on:#231a15}
 :root[data-skin=middernacht]{color-scheme:dark;--bg:#000;--card:#101216;--ink:#eef0f4;--soft:#9aa1ad;--line:#2a2e37;--acc:#5cc8e6;--on:#000}
+.imp{flex-wrap:wrap}.imp .body{flex:1 0 100%}.imp select{flex:1;width:0;min-width:0}
+dialog{overflow-x:hidden}.bar select{max-width:100%;min-width:0}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0)}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
 .wrap{max-width:1060px;margin:auto;padding:20px 16px 50px}
@@ -244,7 +246,7 @@ function mergeVak(from,to){
 }
 function importDialog(){
  const l=toImport();
- $('#set').innerHTML=`<h2>Vakken importeren</h2>${l.map(t=>`<div class="row"><div class="body">${esc(t)}</div>${select('to'+l.indexOf(t),[['','Als nieuw vak'],...vakList().map(([k,n])=>[k,'Koppel aan '+n])],'')}<button data-import="${esc(t)}">OK</button></div>`).join('')||'<p class="empty">Geen nieuwe vakken gevonden. Open eerst de startpagina van Toledo met de extensie en ververs dan deze pagina.</p>'}${vakList().length>1?`<h2>Vakken samenvoegen</h2><p class="meta">Alles van het eerste vak verhuist naar het tweede. Het eerste vak verdwijnt.</p><div class="bar">${select('mfrom',[['','Kies vak'],...vakList()],'')} naar ${select('mto',[['','Kies vak'],...vakList()],'')}<button data-merge>Samenvoegen</button></div>`:''}<p>${l.length?'<button class="main" data-importall>Alle overige als nieuw vak</button> ':''}<button data-close>Klaar</button></p>`;
+ $('#set').innerHTML=`<h2>Vakken importeren</h2>${l.map(t=>`<div class="row imp"><div class="body">${esc(t)}</div>${select('to'+l.indexOf(t),[['','Als nieuw vak'],...vakList().map(([k,n])=>[k,'Koppel aan '+n])],'')}<button data-import="${esc(t)}">OK</button></div>`).join('')||'<p class="empty">Geen nieuwe vakken gevonden. Open eerst de startpagina van Toledo met de extensie en ververs dan deze pagina.</p>'}${vakList().length>1?`<h2>Vakken samenvoegen</h2><p class="meta">Alles van het eerste vak verhuist naar het tweede. Het eerste vak verdwijnt.</p><div class="bar">${select('mfrom',[['','Kies vak'],...vakList()],'')} naar ${select('mto',[['','Kies vak'],...vakList()],'')}<button data-merge>Samenvoegen</button></div>`:''}<p>${l.length?'<button class="main" data-importall>Alle overige als nieuw vak</button> ':''}<button data-close>Klaar</button></p>`;
 }
 $('#impbtn').onclick=()=>{if(ready){importDialog();$('#set').showModal()}};
 const select=(name,opts,val)=>`<select name="${name}" id="${name}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${v===(val??'')?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
