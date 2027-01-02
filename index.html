@@ -129,10 +129,6 @@ section{padding:14px}
 dialog,dialog.wide,#news,#extpop,#auth{width:100%;max-width:100%;margin:auto 0 0;border-radius:22px 22px 0 0;max-height:90dvh;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}
 #login-page,#account-page{margin:0;border:0;background:none;padding:16px}
 }
-.ptext{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}.ptext:empty{display:none}#pop{width:min(560px,94vw)}
-#popedit label input[type=checkbox]{width:auto;margin-right:6px}.pbtn{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);padding:8px 0}.pbtn input:not([type=checkbox]),.pbtn select{flex:1 1 180px;width:auto}.pbtn label{margin:0}
-#ad-pops .row{flex-wrap:wrap}
-@media(max-width:700px){#pop,#popedit{width:100%;max-width:100%;margin:auto 0 0}}
 </style>
 </head>
 <body>
@@ -162,20 +158,11 @@ dialog,dialog.wide,#news,#extpop,#auth{width:100%;max-width:100%;margin:auto 0 0
 <div class="nums" id="ad-stats"></div>
 <h2>Mededeling voor iedereen</h2><input id="ad-banner" maxlength="200" aria-label="Mededeling" placeholder="Bijvoorbeeld: zondag onderhoud">
 <div class="bar"><button class="main" data-ad="publish">Tonen</button><button data-ad="unpublish">Weghalen</button></div>
-<h2>Pop-ups</h2><div class="bar"><button class="main" data-pop="new">+ Nieuwe pop-up</button></div><div id="ad-pops"></div>
 <h2>Testen</h2><div class="bar"><button data-ad="testext">Extensiemelding</button><button data-ad="testnews">Nieuws-pop-up</button><button data-ad="preview">Bekijk als gewone gebruiker</button></div>
 <h2>Gebruikers</h2><div class="bar"><input id="ad-q" type="search" placeholder="Zoek op e-mailadres" aria-label="Zoek gebruiker"><button data-ad="refresh">Vernieuwen</button><button data-ad="csv">Exporteer CSV</button></div><div id="ad-users"></div>
 <p class="au-msg" role="alert"></p></div>
 <button id="unpreview" class="main" hidden>Terug naar admin</button>
-<dialog id="news" aria-labelledby="news-title"><div class="head"><h2 id="news-title">Nieuws</h2><button class="x" data-shut aria-label="Sluiten">&times;</button></div><div class="ptext" id="news-intro"></div><div id="newslist"></div><div class="foot" id="news-foot"></div></dialog>
-<dialog id="pop"></dialog>
-<dialog id="popedit" class="wide" aria-label="Pop-up bewerken"><form id="pe-form"><h2>Pop-up bewerken</h2>
-<label>Titel<input id="pe-title" maxlength="100" required></label><label>Tekst<textarea id="pe-text" rows="5" maxlength="3000"></textarea></label>
-<label>Extra tekst (voor de knop "Extra tekst tonen")<textarea id="pe-extra" rows="3" maxlength="3000"></textarea></label>
-<div id="pe-custom"><label>Tonen aan<select id="pe-aud"><option value="all">Iedereen</option><option value="users">Alleen ingelogde gebruikers</option><option value="guests">Alleen niet-ingelogde bezoekers</option><option value="one">Eén specifieke gebruiker</option></select></label>
-<label id="pe-userlabel" hidden>Gebruiker<select id="pe-user"></select></label><label><input type="checkbox" id="pe-active"> Staat aan</label><label><input type="checkbox" id="pe-every"> Bij elk bezoek opnieuw tonen</label></div>
-<h3>Knoppen</h3><div id="pe-buttons"></div><button type="button" data-pop="addbtn">+ Knop</button>
-<p class="au-msg" id="pe-msg" role="alert"></p><div class="foot"><button type="button" data-shut>Annuleren</button><button type="button" data-pop="preview">Voorbeeld</button><button class="main">Opslaan</button></div></form></dialog>
+<dialog id="news" aria-labelledby="news-title"><div class="head"><h2 id="news-title">Nieuws</h2><button class="x" data-shut aria-label="Sluiten">&times;</button></div><div id="newslist"></div></dialog>
 <dialog id="newsedit" aria-labelledby="ne-title"><form id="ne-form"><h2 id="ne-title">Nieuws toevoegen</h2>
 <label>Titel<input id="ne-head" maxlength="120" required></label><label>Gepubliceerd door<input id="ne-by" maxlength="60" required></label><label>Bericht<textarea id="ne-text" maxlength="5000" required></textarea></label>
 <p class="au-msg" id="ne-msg" role="alert"></p><div class="foot"><button type="button" data-shut>Annuleren</button><button class="main" id="ne-send">Publiceren</button></div></form></dialog>
@@ -188,7 +175,6 @@ dialog,dialog.wide,#news,#extpop,#auth{width:100%;max-width:100%;margin:auto 0 0
 <div class="bar"><button class="main" value="ok">Bewaren</button><button type="button" id="cancel">Annuleren</button></div></form></dialog>
 <button class="main fab" data-add="deadline">+ Taak</button>
 <dialog id="set"></dialog>
-<dialog id="err"></dialog>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -630,7 +616,7 @@ function showPage(){
  document.body.classList.toggle('sub',login||account||admin);
  auMsg('');
  if(account)accountPage();
- if(admin){loadUsers();popList()}
+ if(admin)loadUsers();
  if(login||account||admin)scrollTo(0,0);else render();
 }
 addEventListener('hashchange',showPage);
@@ -678,7 +664,7 @@ showPage();
 let news=[],newsId=null,newsError='';
 const when=t=>new Date(t).toLocaleString('nl-BE',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function newsList(){
- $('#newslist').innerHTML=newsError?`<p class="au-msg">${newsError}</p>`:news.map(n=>`<article class="item"><h3>${esc(n.title)}</h3><div class="meta">Gepubliceerd ${n.by?'door '+esc(n.by)+' ':''}op ${when(n.created)}${n.edited?', aangepast op '+when(n.edited):''}</div><p>${esc(n.text)}</p>${isAdmin?`<button data-news-edit="${esc(n.id)}">Aanpassen</button> <button data-news-del="${esc(n.id)}">Verwijderen</button>`:''}</article>`).join('')||'<p class="empty">Er is nog geen nieuws.</p>';
+ $('#newslist').innerHTML=newsError?`<p class="au-msg">${newsError}</p>`:news.map(n=>`<article class="item"><h3>${esc(n.title)}</h3><div class="meta">Gepubliceerd ${n.by?'door '+esc(n.by)+' ':''}op ${when(n.created)}${n.edited?', aangepast op '+when(n.edited):''}</div><p>${esc(n.text)}</p>${isAdmin?`<button data-news-send="${n.id}">Send</button> <button data-news-edit="${esc(n.id)}">Aanpassen</button> <button data-news-del="${esc(n.id)}">Verwijderen</button>`:''}</article>`).join('')||'<p class="empty">Er is nog geen nieuws.</p>';
 }
 function editNews(id){
  const n=news.find(x=>x.id===id);newsId=n?id:null;
@@ -740,113 +726,12 @@ document.addEventListener('click',async e=>{
 });
 function maybeNews(){
  if(!ready||!news.length||cfg().newsPopup===false||$('#home-page').hidden||document.querySelector('dialog[open]'))return;
- if(news[0].created<=Number(flag('newsSeen')||0))return;
+ if(Math.max(...news.map(n=>n.sent||n.created))<=Number(flag('newsSeen')||0))return;
  newsList();$('#news').showModal();
 }
-$('#news').addEventListener('close',()=>{if(news.length)flag('newsSeen',news[0].created)});
-setTimeout(()=>setInterval(()=>{maybePopup();maybeNews()},1000),3500);
-const ACTIONS={close:'Sluiten',link:'Link openen',download:'Extensie downloaden',more:'Extra tekst tonen',news:'Nieuws openen',login:'Naar inloggen'};
-const BUILTIN={
- extension:{name:'Extensiemelding',title:'De extensie is niet actief',text:'Met Toledo Organizer komen je vakken en deadlines uit Toledo vanzelf op deze site.\n\nNa het downloaden pak je de zip uit en laad je de map via chrome://extensions (ontwikkelaarsmodus, "Uitgepakte extensie laden").',extra:'• Koppel je Toledo-vakken aan de vakken op deze site.\n• Deadlines en toetsen uit Toledo verschijnen bij je taken.\n• Taken en lessen worden uitgewisseld.\n• Orden je Toledo-vakken in eigen groepen.\n• Krijg een netter overzicht op je vakpagina\'s.',buttons:[{label:'Voordelen',act:'more'},{label:'Download',act:'download',main:true}]},
- news:{name:'Nieuws',title:'Nieuws',text:'',extra:'',buttons:[]},
- error:{name:'Geen verbinding met de extensie',title:'Geen verbinding met de extensie',text:'Deze actie heeft Toledo Organizer nodig. Controleer in chrome://extensions of de extensie aan staat, ververs deze pagina en probeer opnieuw.',extra:'',buttons:[{label:'Sluiten',act:'close',main:true}]}
-};
-let popups={},pubPops={},privPops={},editing=null;
-const AUD={all:'Iedereen',users:'Ingelogde gebruikers',guests:'Niet-ingelogde bezoekers',one:'Eén gebruiker'};
-const docsMap=snap=>Object.fromEntries(snap.docs.map(d=>[d.id,d.data()]));
-function mergePops(){popups={...pubPops,...privPops};paintPopups();if(isAdmin)popList()}
-// Persoonlijke pop-ups staan apart, zodat alleen die gebruiker (en een admin) ze kan lezen.
-const popCol=id=>privPops[id]?'userpopups':'popups';
-const forMe=p=>{const u=fb?.auth.currentUser;return p.aud==='users'?!!u:p.aud==='guests'?!u:p.aud==='one'?u?.uid===p.uid:true};
-const userName=uid=>users.find(u=>u.id===uid)?.email||uid;
-const showUser=()=>$('#pe-userlabel').hidden=$('#pe-aud').value!=='one';
-$('#pe-aud').onchange=showUser;
-const popData=id=>({...BUILTIN[id],...popups[id]});
-const popButtons=l=>(l||[]).map(b=>`<button type="button" class="${b.main?'main':''}" data-pact="${esc(b.act)}" data-purl="${esc(b.url||'')}">${esc(b.label)}</button>`).join('');
-const popBody=p=>`<div class="ptext">${esc(p.text)}</div><div class="ptext more" hidden>${esc(p.extra)}</div><div class="foot">${popButtons(p.buttons)}</div>`;
-const popHead=t=>`<div class="head"><h2>${esc(t)}</h2><button type="button" class="x" data-shut aria-label="Sluiten">&times;</button></div>`;
-function paintPopups(){
- $('#extpop').innerHTML=popHead(popData('extension').title)+popBody(popData('extension'));
- $('#err').innerHTML=popHead(popData('error').title)+popBody(popData('error'));
- const n=popData('news');$('#news-title').textContent=n.title;$('#news-intro').textContent=n.text;
- $('#news-foot').innerHTML=popButtons(n.buttons);
-}
-function showPop(id,p){$('#pop').dataset.pid=id;$('#pop').innerHTML=popHead(p.title)+popBody(p);$('#pop').showModal()}
-const custom=()=>Object.entries(popups).filter(([id])=>!BUILTIN[id]).sort((a,b)=>b[1].updated-a[1].updated);
-const seenStore=p=>p.every?sessionStorage:localStorage;
-function maybePopup(){
- if(!ready||$('#home-page').hidden||document.querySelector('dialog[open]'))return;
- for(const[id,p]of custom()){
-  let seen;try{seen=seenStore(p).getItem('pop-'+id)}catch(e){}
-  if(!p.active||!forMe(p)||seen===String(p.updated))continue;
-  try{seenStore(p).setItem('pop-'+id,p.updated)}catch(e){}
-  return showPop(id,p);
- }
-}
-function popList(){
- const row=(id,title,meta,btns)=>`<div class="row"><div class="body"><b>${esc(title)}</b><div class="meta">${meta}</div></div><div>${['edit:Bewerken','view:Voorbeeld',...btns].map(x=>{const[op,l]=x.split(':');return `<button data-pop="${op}" data-pid="${esc(id)}">${l}</button>`}).join(' ')}</div></div>`;
- $('#ad-pops').innerHTML=custom().map(([id,p])=>row(id,p.title,(p.active?'Staat aan':'Staat uit')+', voor: '+esc(p.aud==='one'?userName(p.uid):AUD[p.aud||'all']),[p.active?'toggle:Uitzetten':'toggle:Aanzetten','del:Verwijderen'])).join('')+Object.entries(BUILTIN).map(([id,p])=>row(id,p.name,popups[id]?'Ingebouwd, aangepast':'Ingebouwd',popups[id]?['del:Standaard herstellen']:[])).join('');
-}
-function buttonRow(b={label:'',act:'close'}){
- $('#pe-buttons').insertAdjacentHTML('beforeend',`<div class="pbtn"><input class="pl" maxlength="40" placeholder="Tekst op de knop" aria-label="Tekst op de knop" value="${esc(b.label)}"><select class="pa" aria-label="Actie">${Object.entries(ACTIONS).map(([k,v])=>`<option value="${k}" ${k===b.act?'selected':''}>${v}</option>`).join('')}</select><input class="pu" placeholder="https://… (bij Link openen)" aria-label="Link" value="${esc(b.url||'')}"><label><input type="checkbox" class="pm" ${b.main?'checked':''}> Opvallend</label><button type="button" data-pop="rm">Weg</button></div>`);
-}
-function readPop(){
- const aud=$('#pe-aud').value;
- return{aud,uid:aud==='one'?$('#pe-user').value:'',title:$('#pe-title').value.trim(),text:$('#pe-text').value,extra:$('#pe-extra').value,every:$('#pe-every').checked,active:$('#pe-active').checked,
-  buttons:[...document.querySelectorAll('.pbtn')].map(r=>({label:r.querySelector('.pl').value.trim(),act:r.querySelector('.pa').value,url:r.querySelector('.pu').value.trim(),main:r.querySelector('.pm').checked})).filter(b=>b.label)};
-}
-function editPop(id){
- editing=id;const p=id?popData(id):{title:'',text:'',extra:'',active:true,buttons:[{label:'Oké',act:'close',main:true}]};
- $('#pe-form').reset();$('#pe-msg').textContent='';
- $('#pe-title').value=p.title;$('#pe-text').value=p.text;$('#pe-extra').value=p.extra||'';$('#pe-every').checked=!!p.every;$('#pe-active').checked=p.active!==false;
- $('#pe-custom').hidden=!!BUILTIN[id];$('#pe-buttons').innerHTML='';(p.buttons||[]).forEach(buttonRow);
- $('#pe-user').innerHTML=users.filter(u=>u.email!==ADMIN_EMAIL).map(u=>`<option value="${esc(u.id)}">${esc(u.email||u.id)}</option>`).join('');
- if(p.uid&&!users.some(u=>u.id===p.uid))$('#pe-user').add(new Option(p.uid,p.uid));
- $('#pe-aud').value=p.aud||'all';if(p.uid)$('#pe-user').value=p.uid;showUser();
- $('#popedit').showModal();
-}
-document.addEventListener('click',async e=>{
- const a=e.target.closest('[data-pact]');
- if(a){
-  const{pact,purl}=a.dataset,dlg=a.closest('dialog');
-  if(pact==='more'){const m=dlg.querySelector('.more');if(m)m.hidden=!m.hidden;return}
-  dlg.close();
-  if(pact==='link'&&/^https?:\/\//i.test(purl))window.open(purl,'_blank','noopener');
-  if(pact==='download'){const l=document.createElement('a');l.href='toledo-organizer.zip';l.download='';l.click()}
-  if(pact==='news'){newsList();$('#news').showModal()}
-  if(pact==='login')location.hash='inloggen';
-  return;
- }
- const b=e.target.closest('[data-pop]');if(!b||!isAdmin)return;
- const{pop,pid}=b.dataset,{F,db}=fb;
- if(pop==='new')return editPop();
- if(pop==='edit')return editPop(pid);
- if(pop==='addbtn')return buttonRow();
- if(pop==='rm')return b.closest('.pbtn').remove();
- if(pop==='preview')return showPop('',readPop());
- if(pop==='view'){
-  if(pid==='news'){newsList();return $('#news').showModal()}
-  return BUILTIN[pid]?$(pid==='error'?'#err':'#extpop').showModal():showPop(pid,popups[pid]);
- }
- try{
-  if(pop==='toggle')await F.setDoc(F.doc(db,popCol(pid),pid),{...popups[pid],active:!popups[pid].active,updated:Date.now()});
-  if(pop==='del'&&confirm(BUILTIN[pid]?'Standaardtekst en knoppen herstellen?':'Deze pop-up verwijderen?'))await F.deleteDoc(F.doc(db,popCol(pid),pid));
- }catch(err){auMsg('Dat is niet gelukt ('+(err.code||err.message)+').')}
-});
-$('#pe-form').onsubmit=async e=>{
- e.preventDefault();const p={...readPop(),updated:Date.now()},{F,db}=fb;
- if(!p.title)return $('#pe-msg').textContent='Vul een titel in.';
- if(p.buttons.some(b=>b.act==='link'&&!/^https?:\/\//i.test(b.url)))return $('#pe-msg').textContent='Een link moet met https:// beginnen.';
- try{
-  if(p.aud==='one'&&!p.uid)return $('#pe-msg').textContent='Kies een gebruiker.';
-  const col=p.aud==='one'?'userpopups':'popups',old=editing&&popups[editing]?popCol(editing):col;
-  const ref=editing?F.doc(db,col,editing):F.doc(F.collection(db,col));
-  await F.setDoc(ref,p);
-  if(old!==col)await F.deleteDoc(F.doc(db,old,editing));
-  $('#popedit').close();
- }catch(err){$('#pe-msg').textContent='Opslaan is niet gelukt ('+(err.code||err.message)+').'}
-};
-paintPopups();
+$('#news').addEventListener('close',()=>{if(news.length)flag('newsSeen',Math.max(...news.map(n=>n.sent||n.created)))});
+setTimeout(()=>setInterval(maybeNews,1000),3500);
+$('#perksbtn').onclick=e=>{const p=$('#perks');p.hidden=!p.hidden;e.target.setAttribute('aria-expanded',!p.hidden)};
 $('#extpop').addEventListener('close',()=>{try{sessionStorage.setItem('extpop','weg')}catch(e){}});
 setTimeout(()=>{
  let closed;try{closed=sessionStorage.getItem('extpop')}catch(e){}
@@ -889,7 +774,6 @@ async function startCloud(){
    news=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>b.created-a.created);newsError='';newsList();
   },()=>{newsError='Het nieuws kon niet geladen worden.';newsList()});
   F.onSnapshot(F.doc(db,'site','config'),d=>{const t=d.data()?.banner||'';$('#banner').textContent=t;$('#banner').hidden=!t},()=>{});
-  F.onSnapshot(F.collection(db,'popups'),snap=>{pubPops=docsMap(snap);mergePops()},()=>{});
   fb={U,F,db,auth,logout:async()=>{
    const saved=await Promise.race([F.waitForPendingWrites(db).then(()=>true),new Promise(r=>setTimeout(()=>r(false),4000))]);
    if(!saved&&!confirm('Nog niet alles is bewaard in je account. Toch uitloggen?'))return;
@@ -905,11 +789,7 @@ async function startCloud(){
    btn.textContent='Uitloggen';flag('plannerPaused',null);
    let profiled=false;
    F.getDoc(F.doc(db,'blocked',user.uid)).then(d=>{if(d.exists()){alert('Dit account is geblokkeerd door een beheerder.');U.signOut(auth)}},()=>{});
-   F.getDoc(F.doc(db,'admins',user.uid)).then(d=>d.exists(),()=>false).then(admin=>{
-    setAdmin(admin);
-    const all=F.collection(db,'userpopups');
-    F.onSnapshot(admin?all:F.query(all,F.where('uid','==',user.uid)),snap=>{privPops=docsMap(snap);mergePops()},()=>{});
-   });
+   F.getDoc(F.doc(db,'admins',user.uid)).then(d=>setAdmin(d.exists()),()=>setAdmin(false));
    showPage();
    cloudUid=user.uid;fresh=false;ready=false;flag('plannerCloud','1');status('Je account wordt geladen…');
    const ref=F.collection(db,'users',user.uid,'items');
@@ -956,6 +836,99 @@ function local(){
   ready=true;status('');
   if(!$('#dlg').open)render();
  },()=>{clearTimeout(timer);status('Je gegevens konden niet geladen worden. Open de pagina opnieuw.')});
+})();
+</script>
+<dialog id="lock"></dialog><dialog id="won"></dialog>
+<dialog id="xed"><h2>Quotes en badges beheren</h2><label>Quotes, één per regel: tekst | auteur<textarea id="xq" rows="10"></textarea></label><label>Badges, één per regel: icoon | naam | uitleg | soort | doel<textarea id="xb" rows="8"></textarea></label><p class="meta">Soorten: sessions (voltooide sessies), minutes (focusminuten), days (dagen), streak (dagen na elkaar), tasks (afgewerkte taken).</p><p class="au-msg" id="xm"></p><div class="bar"><button class="main" data-x="xsave">Opslaan voor iedereen</button><button data-x="xshut">Sluiten</button></div></dialog>
+<style>
+#lock{width:100vw;max-width:100vw;height:100%;max-height:100%;border:0;border-radius:0;text-align:center;background:var(--bg)}#lock[open]{display:grid;place-content:center;gap:16px;animation:in .4s}
+#lock .time{font:700 clamp(4rem,20vw,10rem)/1 "Bricolage Grotesque",sans-serif;font-variant-numeric:tabular-nums}#lock .bar{justify-content:center}#lock input[type=number]{width:80px}
+.extra{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin-top:14px}
+.badge{text-align:center;transition:transform .2s}.badge:hover{transform:translateY(-4px)}.badge b{display:block}.badge i,#won i{font-size:3rem;font-style:normal;display:block}.badge.no{opacity:.45;filter:grayscale(1)}
+#won{text-align:center}#won i{animation:pop .7s cubic-bezier(.2,1.8,.4,1)}@keyframes pop{from{transform:scale(0) rotate(-40deg)}}
+@media(prefers-reduced-motion:reduce){#won i,#lock[open]{animation:none}}
+</style>
+<script>
+(()=>{
+const SPREUK="Oefening baart kunst|De aanhouder wint|Alle begin is moeilijk|Wie niet waagt, niet wint|Beter laat dan nooit|Rome is niet op één dag gebouwd|Stap voor stap kom je ver|Vele handen maken licht werk|Goed begonnen is half gewonnen|Waar een wil is, is een weg|Al doende leert men|Van uitstel komt afstel|Wat je vandaag kunt doen, stel dat niet uit tot morgen|De morgenstond heeft goud in de mond|Haastige spoed is zelden goed|Wie zaait, zal oogsten|Geduld is een schone zaak|Na regen komt zonneschijn|Met vallen en opstaan leer je lopen|Druppel na druppel holt de steen uit|Wie het kleine niet eert, is het grote niet weerd|Een ezel stoot zich geen twee keer aan dezelfde steen|Van proberen kun je leren|Eendracht maakt macht|Wie vraagt, die weet|Kennis is macht|Leren doe je een leven lang|Niemand is als meester geboren|Doe wel en zie niet om|Men moet het ijzer smeden als het heet is|Wie goed doet, goed ontmoet|Eerlijk duurt het langst|Bezint eer ge begint|Een goed verstaander heeft maar een half woord nodig|Beter één vogel in de hand dan tien in de lucht|Wie het eerst komt, het eerst maalt|De kost gaat voor de baat uit|Zonder wrijving geen glans|Na gedane arbeid is het goed rusten|Rust roest|Arbeid adelt|Ledigheid is des duivels oorkussen|Wie wat bewaart, die heeft wat|Alle kleine beetjes helpen|Vele kleintjes maken een grote|Het doel heiligt niet elk middel|Wie niet sterk is, moet slim zijn|Twee weten meer dan één|Geen rozen zonder doornen|Een goed voorbeeld doet goed volgen|Achter de wolken schijnt de zon|Na lijden komt verblijden|Hoop doet leven|Moed verloren, al verloren|Fris begonnen is gauw gewonnen|Eind goed, al goed|Zoals de wind waait, waait mijn jasje niet|Je bent nooit te oud om te leren|Wie schrijft, die blijft|Orde is het halve leven|Beter voorkomen dan genezen|Meten is weten|Eerst denken, dan doen|Langzaam maar zeker|Wie zijn tijd goed indeelt, wint tijd|Een dag niet geleerd is een dag niet geleefd|Kleine stappen brengen je ook vooruit|Fouten maken mag, ervan leren moet|Doorzetten loont|Wie volhoudt, komt er|Elke dag een draadje is een hemdsmouw in het jaar|Het is nooit te laat om te beginnen|Men leert het meest van zijn fouten|Wie klaagt, komt niet vooruit|Na de eerste stap volgt de tweede|Een goede voorbereiding is het halve werk|Uitgerust werk je beter|Niet geschoten is altijd mis|De liefde voor het vak maakt het werk licht|Begin waar je staat|Wie vooruit wil, moet durven loslaten|Samen sta je sterker|Vraag hulp voor het te laat is|Eén ding tegelijk|Gedaan is beter dan perfect|Vandaag telt ook|Je hoeft niet snel te gaan, als je maar doorgaat|Wie oefent, groeit|Focus geeft rust|Eerst het moeilijke, dan het leuke|Een pauze is geen opgave|Elke pagina is er een|Kleine winst is ook winst|Maak het af, dan pas mooi|Vergelijk je met wie je gisteren was|Begin klein, maar begin|Wat aandacht krijgt, groeit|Moeilijk is niet onmogelijk|Rustig ademen, dan verder|Je toekomstige ik zal je dankbaar zijn|Plan het, dan gebeurt het|Nieuwsgierigheid brengt je verder|Je kunt meer dan je denkt".split('|');
+const DEF={quotes:SPREUK.map((q,i)=>({q,a:i<66?'Nederlands spreekwoord':'Toledo 2.0'})),badges:[['🎯','Eerste focus','Voltooi je eerste sessie','sessions',1],['🔥','Tien keer raak','Voltooi 10 sessies','sessions',10],['📅','Vijf dagen','Gebruik Lock-in op 5 dagen','days',5],['⚡','Op dreef','3 dagen na elkaar','streak',3],['⏳','Tien uur','600 minuten focus','minutes',600],['✅','Afwerker','Werk 10 taken af','tasks',10]].map(([icon,name,desc,type,goal])=>({icon,name,desc,type,goal}))};
+let cfgX=DEF,t={phase:'focus',left:1500,end:0,focus:25,rest:5};
+const data=()=>({type:'extra',title:'',log:[],got:{},favs:[],...items.extra});
+const put=c=>save('extra',{...data(),...c});
+const muted=()=>t.end&&flag('mute')!=='0';
+const news0=maybeNews;maybeNews=()=>{if(!muted())news0()};
+const dayNo=d=>Math.round(Date.parse(d)/864e5);
+function stats(){
+ const l=data().log,days=[...new Set(l.map(x=>dayNo(x.d)))].sort((a,b)=>a-b);let run=0,streak=0;
+ days.forEach((d,i)=>{run=d===days[i-1]+1?run+1:1;streak=Math.max(streak,run)});
+ return{sessions:l.filter(x=>x.ok).length,minutes:l.reduce((a,x)=>a+x.m,0),days:days.length,streak,tasks:all('deadline').filter(x=>x.done).length};
+}
+function check(){
+ if(!ready||(cloudUid&&!fresh)||muted()||$('#won').open)return;
+ const s=stats(),got=data().got,b=cfgX.badges.find(b=>!got[b.name]&&s[b.type]>=b.goal);
+ if(!b)return;
+ $('#won').innerHTML=`<i>${esc(b.icon)}</i><h2>Badge verdiend!</h2><p><b>${esc(b.name)}</b><br>${esc(b.desc)}</p><button class="main" data-x="wshut">Top!</button>`;
+ $('#won').showModal();put({got:{...got,[b.name]:today()}});
+}
+const quote=()=>cfgX.quotes[dayNo(today())%cfgX.quotes.length]||{q:'',a:''};
+const text=q=>`“${q.q}” — ${q.a}`;
+const box2=(h,c)=>`<section><header><h2>${h}</h2></header>${c}</section>`;
+const nums=s=>`<div class="nums"><div><b>${s.sessions}</b>sessies</div><div><b>${s.minutes}</b>minuten</div><div><b>${s.streak}</b>dagen na elkaar</div></div>`;
+function extras(){
+ const h=location.hash,d=data(),s=stats();if(h==='#lockin'||h==='#badges')$('#tabs a').removeAttribute('aria-current');
+ $('#tabs').insertAdjacentHTML('beforeend',[['lockin','Lock-in'],['badges','Badges']].map(([k,n])=>`<a href="#${k}" ${h==='#'+k?'aria-current="page"':''}>${n}</a>`).join(''));
+ const q=quote(),fav=d.favs.includes(text(q));
+ const qbox=box2('Quote van de dag',`<p><b>“${esc(q.q)}”</b><br><span class="meta">${esc(q.a)}</span></p><div class="bar"><button data-x="fav">${fav?'★ Bewaard':'☆ Favoriet'}</button><button data-x="copy">Kopieer</button></div>${d.favs.length?`<details><summary>Favorieten (${d.favs.length})</summary>${d.favs.map((f,i)=>`<div class="row"><div class="body">${esc(f)}</div><button class="icon" data-x="unfav" data-i="${i}" aria-label="Verwijderen">✕</button></div>`).join('')}</details>`:''}`);
+ const focus=box2('Lock-in',nums(s)+'<button class="main" data-x="open">Start Lock-in</button>');
+ if(h==='#lockin')$('#view').innerHTML=`<div class="extra">${focus}${box2('Laatste sessies',d.log.slice(-8).reverse().map(x=>`<div class="row"><div class="body">${nice(x.d)}: ${x.m} min ${x.ok?'✓':'(gestopt)'}</div></div>`).join('')||'<p class="empty">Nog geen sessies.</p>')}</div>`;
+ else if(h==='#badges')$('#view').innerHTML=`<div class="extra">${cfgX.badges.map(b=>`<section class="badge ${d.got[b.name]?'':'no'}"><i>${esc(b.icon)}</i><b>${esc(b.name)}</b><div>${esc(b.desc)}</div><div class="meta">${d.got[b.name]?'Behaald op '+nice(d.got[b.name]):Math.min(s[b.type]||0,b.goal)+' / '+b.goal}</div></section>`).join('')}</div>`;
+ else if(h===''||h==='#home')$('#view').insertAdjacentHTML('beforeend',`<div class="extra">${qbox}${focus}</div>`);
+}
+const base=render;render=()=>{if(!ready||drag)return;base();extras();check()};
+const clock=()=>{const s=Math.max(0,Math.round(t.end?(t.end-Date.now())/1000:t.left));return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+function lockUI(){
+ $('#lock').innerHTML=`<div class="meta">${t.phase==='focus'?'Focus':'Pauze'}</div><div class="time" id="tm">${clock()}</div><div class="bar"><button data-x="pre" data-f="25" data-r="5">25/5</button><button data-x="pre" data-f="50" data-r="10">50/10</button></div><div class="bar"><label>Focus <input type="number" id="tf" min="1" max="240" value="${t.focus}"></label><label>Pauze <input type="number" id="tr" min="1" max="60" value="${t.rest}"></label></div><div class="bar"><button class="main" data-x="go">${t.end?'Pauzeren':'Starten'}</button><button data-x="stop">Stoppen</button><button data-x="close">Verlaten</button></div><label><input type="checkbox" id="mu" ${flag('mute')!=='0'?'checked':''}> Meldingen uit tijdens het focussen</label>`;
+}
+const reset=()=>{t.end=0;t.phase='focus';t.left=t.focus*60};
+const log=(m,ok)=>put({log:[...data().log,{d:today(),m,ok}].slice(-2000)});
+setInterval(()=>{
+ if(!t.end)return;
+ if($('#lock').open)$('#tm').textContent=clock();
+ if(Date.now()<t.end)return;
+ const done=t.phase==='focus';t.end=0;t.phase=done?'rest':'focus';t.left=(done?t.rest:t.focus)*60;
+ if(done){t.end=Date.now()+t.left*1000;log(t.focus,true)}
+ if($('#lock').open)lockUI();
+},500);
+document.addEventListener('change',e=>{
+ const{id,value,checked}=e.target;
+ if(id==='mu')flag('mute',checked?'1':'0');
+ if(id==='tf'||id==='tr'){t[id==='tf'?'focus':'rest']=Math.max(1,+value||1);reset();lockUI()}
+});
+const lines=(id)=>$(id).value.split('\n').map(l=>l.split('|').map(x=>x.trim())).filter(x=>x[0]);
+document.addEventListener('click',async e=>{
+ const send=e.target.closest('[data-news-send]');
+ if(send&&isAdmin){try{await fb.F.updateDoc(fb.F.doc(fb.db,'news',send.dataset.newsSend),{sent:Date.now()});send.textContent='Verstuurd ✓'}catch(err){alert('Versturen is niet gelukt ('+(err.code||err.message)+').')}return}
+ const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x,d=data(),q=quote();
+ if(x==='open'){lockUI();$('#lock').showModal()}
+ if(x==='close'){$('#lock').close();render()}
+ if(x==='pre'){t.focus=+b.dataset.f;t.rest=+b.dataset.r;reset();lockUI()}
+ if(x==='go'){if(t.end){t.left=(t.end-Date.now())/1000;t.end=0}else t.end=Date.now()+t.left*1000;lockUI()}
+ if(x==='stop'){const m=Math.floor((t.focus*60-(t.end?(t.end-Date.now())/1000:t.left))/60);if(t.phase==='focus'&&m>0)log(m,false);reset();lockUI()}
+ if(x==='wshut'){$('#won').close();check()}
+ if(x==='fav')put({favs:d.favs.includes(text(q))?d.favs.filter(f=>f!==text(q)):[...d.favs,text(q)]});
+ if(x==='unfav')put({favs:d.favs.filter((_,i)=>i!==+b.dataset.i)});
+ if(x==='copy')try{await navigator.clipboard.writeText(text(q));b.textContent='Gekopieerd ✓'}catch(err){b.textContent='Kopiëren lukt niet'}
+ if(x==='edit'){$('#xm').textContent='';$('#xq').value=cfgX.quotes.map(q=>q.q+' | '+q.a).join('\n');$('#xb').value=cfgX.badges.map(b=>[b.icon,b.name,b.desc,b.type,b.goal].join(' | ')).join('\n');$('#xed').showModal()}
+ if(x==='xshut')$('#xed').close();
+ if(x==='xsave'){
+  const quotes=lines('#xq').map(([q,a])=>({q,a:a||'Onbekend'})),badges=lines('#xb').map(([icon,name,desc,type,goal])=>({icon,name,desc,type,goal:+goal}));
+  if(!quotes.length||badges.some(b=>!b.name||!['sessions','minutes','days','streak','tasks'].includes(b.type)||!(b.goal>0)))return $('#xm').textContent='Controleer de regels: minstens één quote, en elke badge heeft 5 velden met een geldige soort en doel.';
+  try{await fb.F.setDoc(fb.F.doc(fb.db,'site','extras'),{quotes,badges});$('#xed').close()}catch(err){$('#xm').textContent='Opslaan is niet gelukt ('+(err.code||err.message)+').'}
+ }
+});
+$('#admin-page').insertAdjacentHTML('afterbegin','<p><button class="main" data-x="edit">Quotes en badges beheren</button></p>');
+const wait=setInterval(()=>{if(!fb)return;clearInterval(wait);fb.F.onSnapshot(fb.F.doc(fb.db,'site','extras'),s=>{cfgX={...DEF,...s.data()};if(!$('#home-page').hidden&&!$('#dlg').open)render()},()=>{})},500);
+render();
 })();
 </script>
 </body>
