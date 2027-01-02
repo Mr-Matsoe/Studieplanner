@@ -83,15 +83,17 @@ html{scrollbar-gutter:stable}html:has(dialog[open]){overflow:hidden}dialog{overs
 .item{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}.item h3{margin:0 0 2px}.item p{white-space:pre-wrap;margin:8px 0}
 #newsedit textarea{min-height:160px}.foot{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:18px}
 #gear{font-size:1.15rem;line-height:1;padding:6px 10px}
-#login{background:#f2a93b;border-color:#f2a93b;color:#2a1a00;font-weight:600}
+#login{background:color-mix(in srgb,var(--acc) 18%,var(--card));border:2px solid var(--acc);color:var(--ink);font-weight:700}
+dialog::backdrop{background:#0004;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 .page{max-width:440px;margin:0 auto}.page[hidden]{display:none}.page label{display:block;margin:10px 0}.page button{min-height:42px}
 .wide-btn{display:block;width:100%;margin-top:8px}.or{text-align:center;color:var(--soft);font-size:.86rem}.au-msg{color:var(--bad)}.au-msg:empty{display:none}
 body.sub .fab{display:none}
+.page label.check{display:flex;gap:8px;align-items:center}.check input{width:18px;height:18px}
 </style>
 </head>
 <body>
 <div class="wrap" id="home-page">
-<div class="top"><div><h1>Toledo 2.0</h1><div class="meta" id="status" role="status">Je gegevens worden geladen…</div></div>
+<div class="top"><div><h1 id="sitetitle">Toledo 2.0</h1><div class="meta" id="status" role="status">Je gegevens worden geladen…</div></div>
 <span class="acct"><button id="newsbtn">Nieuws</button><button id="addnews" hidden>Nieuws toevoegen</button><button id="login">Inloggen</button><button id="gear" title="Accountinstellingen" aria-label="Accountinstellingen">&#9881;&#65038;</button></span></div>
 <div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><a class="btn" href="https://notebook.google.com/" target="_blank" rel="noopener">NotebookLM</a></div>
 <div class="tools"><input id="q" type="search" placeholder="Zoek in vakken, taken, notities en websites" aria-label="Zoeken"><button id="impbtn">Vakken koppelen</button><button id="setbtn">Instellingen</button></div><div id="res"></div>
@@ -110,10 +112,10 @@ body.sub .fab{display:none}
 </form>
 <button class="wide-btn icon" id="au-reset">Wachtwoord vergeten?</button>
 <p class="au-msg" role="alert"></p></div>
-<div class="wrap page" id="account-page" hidden><p><a class="btn" href="#home">Terug</a></p><h1>Account</h1><div id="account"></div><p class="au-msg" role="alert"></p></div>
+<div class="wrap page" id="account-page" hidden><p><a class="btn" href="#home">Terug</a></p><h1>Account</h1><div id="account"></div><div id="prefs"></div><p class="au-msg" role="alert"></p></div>
 <dialog id="news" aria-labelledby="news-title"><div class="head"><h2 id="news-title">Nieuws</h2><button class="x" data-shut aria-label="Sluiten">&times;</button></div><div id="newslist"></div></dialog>
 <dialog id="newsedit" aria-labelledby="ne-title"><form id="ne-form"><h2 id="ne-title">Nieuws toevoegen</h2>
-<label>Titel<input id="ne-head" maxlength="120" required></label><label>Bericht<textarea id="ne-text" maxlength="5000" required></textarea></label>
+<label>Titel<input id="ne-head" maxlength="120" required></label><label>Gepubliceerd door<input id="ne-by" maxlength="60" required></label><label>Bericht<textarea id="ne-text" maxlength="5000" required></textarea></label>
 <p class="au-msg" id="ne-msg" role="alert"></p><div class="foot"><button type="button" data-shut>Annuleren</button><button class="main" id="ne-send">Publiceren</button></div></form></dialog>
 <dialog id="extpop" aria-labelledby="ext-title"><div class="head"><h2 id="ext-title">De extensie is niet actief</h2><button class="x" data-shut aria-label="Sluiten">&times;</button></div>
 <p>Met Toledo Organizer komen je vakken en deadlines uit Toledo vanzelf op deze site.</p>
@@ -549,6 +551,7 @@ const run=async f=>{
 function provider(){return new fb.U.GoogleAuthProvider()}
 function accountPage(){
  const user=fb?.auth.currentUser;
+ $('#prefs').innerHTML=`<h2>Meldingen</h2><label class="check"><input type="checkbox" id="opt-news" ${cfg().newsPopup===false?'':'checked'} ${ready?'':'disabled'}> Nieuw nieuws automatisch tonen</label>`;
  if(!user){$('#account').innerHTML='<p>Log eerst in om je account te beheren.</p><a class="btn main" href="#inloggen">Inloggen</a>';return}
  const have=user.providerData.map(p=>p.providerId);
  $('#account').innerHTML=`<p class="meta">${esc(user.email||'')}<br>Gebruikers-ID: ${esc(user.uid)}</p><h2>Gekoppelde manieren om in te loggen</h2>`+Object.entries(PROVIDERS).map(([id,name])=>{
@@ -605,23 +608,32 @@ function wipe(){
  history.replaceState(null,'',location.pathname+location.search+'#home');
  location.reload();
 }
+document.addEventListener('change',e=>{if(e.target.id==='opt-news')setCfg({newsPopup:e.target.checked})});
 showPage();
 
 let news=[],isAdmin=false,newsId=null,newsError='';
 const when=t=>new Date(t).toLocaleString('nl-BE',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function newsList(){
- $('#newslist').innerHTML=newsError?`<p class="au-msg">${newsError}</p>`:news.map(n=>`<article class="item"><h3>${esc(n.title)}</h3><div class="meta">Gepubliceerd op ${when(n.created)}${n.edited?', aangepast op '+when(n.edited):''}</div><p>${esc(n.text)}</p>${isAdmin?`<button data-news-edit="${esc(n.id)}">Aanpassen</button> <button data-news-del="${esc(n.id)}">Verwijderen</button>`:''}</article>`).join('')||'<p class="empty">Er is nog geen nieuws.</p>';
+ $('#newslist').innerHTML=newsError?`<p class="au-msg">${newsError}</p>`:news.map(n=>`<article class="item"><h3>${esc(n.title)}</h3><div class="meta">Gepubliceerd ${n.by?'door '+esc(n.by)+' ':''}op ${when(n.created)}${n.edited?', aangepast op '+when(n.edited):''}</div><p>${esc(n.text)}</p>${isAdmin?`<button data-news-edit="${esc(n.id)}">Aanpassen</button> <button data-news-del="${esc(n.id)}">Verwijderen</button>`:''}</article>`).join('')||'<p class="empty">Er is nog geen nieuws.</p>';
 }
 function editNews(id){
  const n=news.find(x=>x.id===id);newsId=n?id:null;
  $('#ne-form').reset();$('#ne-msg').textContent='';
  $('#ne-title').textContent=n?'Nieuws aanpassen':'Nieuws toevoegen';
+ $('#ne-by').value=n?n.by||'':flag('newsBy')||'';
  if(n){$('#ne-head').value=n.title;$('#ne-text').value=n.text}
  $('#newsedit').showModal();
 }
-function setAdmin(v){isAdmin=v;$('#addnews').hidden=!v;newsList()}
+function setAdmin(v){isAdmin=v;$('#sitetitle').textContent=v?'Toledo 2.0 - ADMIN':'Toledo 2.0';$('#addnews').hidden=!v;newsList()}
 $('#newsbtn').onclick=()=>{newsList();$('#news').showModal()};
 $('#addnews').onclick=()=>editNews();
+function maybeNews(){
+ if(!ready||!news.length||cfg().newsPopup===false||$('#home-page').hidden||document.querySelector('dialog[open]'))return;
+ if(news[0].created<=Number(flag('newsSeen')||0))return;
+ newsList();$('#news').showModal();
+}
+$('#news').addEventListener('close',()=>{if(news.length)flag('newsSeen',news[0].created)});
+setTimeout(()=>setInterval(maybeNews,1000),3500);
 $('#perksbtn').onclick=e=>{const p=$('#perks');p.hidden=!p.hidden;e.target.setAttribute('aria-expanded',!p.hidden)};
 $('#extpop').addEventListener('close',()=>{try{sessionStorage.setItem('extpop','weg')}catch(e){}});
 setTimeout(()=>{
@@ -638,13 +650,14 @@ document.addEventListener('click',async e=>{
 });
 $('#ne-form').onsubmit=async e=>{
  e.preventDefault();
- const title=$('#ne-head').value.trim(),text=$('#ne-text').value.trim();
- if(!title||!text){$('#ne-msg').textContent='Vul een titel en een bericht in.';return}
+ const title=$('#ne-head').value.trim(),text=$('#ne-text').value.trim(),by=$('#ne-by').value.trim();
+ if(!title||!text||!by){$('#ne-msg').textContent='Vul een titel, een naam en een bericht in.';return}
  $('#ne-send').disabled=true;
  try{
   const{F,db}=fb;
-  if(newsId)await F.updateDoc(F.doc(db,'news',newsId),{title,text,edited:Date.now()});
-  else await F.addDoc(F.collection(db,'news'),{title,text,created:Date.now()});
+  if(newsId)await F.updateDoc(F.doc(db,'news',newsId),{title,text,by,edited:Date.now()});
+  else{const created=Date.now();flag('newsSeen',created);await F.addDoc(F.collection(db,'news'),{title,text,by,created})}
+  flag('newsBy',by);
   $('#newsedit').close();
  }catch(err){$('#ne-msg').textContent='Publiceren is niet gelukt ('+(err.code||err.message)+').'}
  $('#ne-send').disabled=false;
