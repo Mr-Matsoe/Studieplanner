@@ -82,7 +82,7 @@ dialog label{display:block;margin:10px 0}
 <div class="wrap">
 <h1>Toledo 2.0</h1>
 <div class="meta" id="status" role="status">Je gegevens worden geladen…</div>
-<div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><a class="btn" href="https://notebook.google.com/" target="_blank" rel="noopener">NotebookLM</a><button id="impbtn">Vakken koppelen</button><button id="setbtn">Instellingen</button></div>
+<div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><a class="btn" href="https://notebook.google.com/" target="_blank" rel="noopener">NotebookLM</a><button id="impbtn">Vakken koppelen</button><button id="setbtn">Instellingen</button><button id="login" hidden>Inloggen met Google</button></div>
 <input id="q" type="search" placeholder="Zoek in vakken, taken, notities en websites" aria-label="Zoeken"><div id="res"></div>
 <div class="meta" id="link"></div>
 <nav id="tabs"></nav>
@@ -148,10 +148,10 @@ const showLink=()=>{$('#link').textContent=linked};
 function sync(){
  clearTimeout(syncTimer);
  syncTimer=setTimeout(()=>{
-  if(!ready)return;
+  if(!ready||(cloudUid&&!fresh))return;
   let device;
   try{device=localStorage.getItem('plannerSyncId');if(!device){device=Date.now().toString(36)+Math.random().toString(36).slice(2);localStorage.setItem('plannerSyncId',device)}}catch(e){return}
-  postMessage({from:'planner',items,device},location.origin);
+  postMessage({from:'planner',items,device:cloudUid?device+'-'+cloudUid:device},location.origin);
  },200);
 }
 let waiting=[];
@@ -188,7 +188,7 @@ async function save(id,val){
  if(val)items[id]=val;else delete items[id];
  render();sync();
  try{
-  if(col){const d=col.doc(id);await(val?d.set(val):d.delete())}
+  if(col){const d=col.doc(id);(val?d.set(val):d.delete()).catch(()=>status('Bewaren in je account is niet gelukt.'))}
   else localStorage.setItem('planner',JSON.stringify(items));
  }catch(e){status('Bewaren is niet gelukt. Pas het item opnieuw aan om nog eens te proberen.')}
 }
@@ -341,13 +341,15 @@ function linkWidget(id,url){
  return `<section><header><h2>Websites</h2><button class="main" data-add="link">+ Nieuwe website</button></header><div class="bar" style="justify-content:space-between">${pick('linkView',[['list','Lijst',svg('M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01')],['blocks','Blokjes',svg('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z')],['tiles','Grote tegels',svg('M4 4h16v16H4zM4 14h16')],['compact','Compact',svg('M4 5h16M4 10h16M4 15h16M4 20h16')]],view)}${pick('linkSort',[['added','Oudste eerst','🕘↑'],['new','Nieuwste eerst','🕘↓'],['az','Naam A–Z','A→Z'],['za','Naam Z–A','Z→A']],sort)}</div><div class="links ${esc(view)}">${l.map(([k,i])=>row({...i,id:k},false)).join('')||'<p class="empty">Nog geen websites. Klik op + Nieuwe website.</p>'}</div></section>`;
 }
 const seg=(k,o)=>`<div class="seg">${o.map(([v,t,i])=>`<button data-f="${k}" data-v="${v}" title="${t}" aria-label="${t}" aria-pressed="${flt[k]===v}">${i}</button>`).join('')}</div>`;
+let allVak=false;
+document.addEventListener('click',e=>{if(e.target.closest('[data-more]')){allVak=!allVak;render()}});
 function taskPage(){
  const c=prefs();
  const l=tasks().filter(t=>(flt.vak==='all'||(flt.vak.startsWith('t:')?t.course===flt.vak.slice(2):(items[t.vak]?t.vak:'')===flt.vak))&&(flt.state==='all'||(flt.state==='done')===!!t.done)&&!(flt.hide&&t.done))
   .sort((a,b)=>!!a.done-!!b.done||(flt.sort==='prio'?(RANK[b.prio]??1)-(RANK[a.prio]??1):0)||byDate(a,b));
  const f=(k,o)=>select('f-'+k,o,flt[k]);
  const num=(k,t)=>`<label class="meta">${t}<input type="number" min="0" step="any" data-pref="${k}" value="${esc(c[k])}"></label>`;
- return '<div class="bar" style="justify-content:flex-end"><button data-layout="taken">Positie veranderen</button></div><div class="grid">'+agenda()+`<section><header><h2>Takenlijst</h2><button class="main" data-add="deadline">+ Nieuwe taak</button></header><div class="bar" style="justify-content:space-between">${seg('sort',[['date','Op deadline','📅'],['prio','Op prioriteit','❗']])}${seg('state',[['all','Alle taken','☰'],['open','Open taken','○'],['done','Afgewerkte taken','✓']])}<div class="seg"><button data-f="hide" title="Afgewerkte verbergen" aria-label="Afgewerkte verbergen" aria-pressed="${flt.hide}">🙈</button></div></div><div class="bar">${[['all','Alle vakken'],['','Geen vak'],...vakOptions()].map(([k,n])=>`<button class="chip" data-f="vak" data-v="${esc(k)}" aria-pressed="${flt.vak===k}">${items[k]?`<i style="background:${esc(items[k].color)}"></i>`:''}${esc(n)}</button>`).join('')}</div>${l.map(t=>row(t,true)).join('')||'<p class="empty">Geen taken gevonden.</p>'}</section>`
+ return '<div class="bar" style="justify-content:flex-end"><button data-layout="taken">Positie veranderen</button></div><div class="grid">'+agenda()+`<section><header><h2>Takenlijst</h2><button class="main" data-add="deadline">+ Nieuwe taak</button></header><div class="bar" style="justify-content:space-between">${seg('sort',[['date','Op deadline','📅'],['prio','Op prioriteit','❗']])}${seg('state',[['all','Alle taken','☰'],['open','Open taken','○'],['done','Afgewerkte taken','✓']])}<div class="seg"><button data-f="hide" title="Afgewerkte verbergen" aria-label="Afgewerkte verbergen" aria-pressed="${flt.hide}">🙈</button></div></div><div class="bar">${(l=>allVak?l:l.filter((x,i)=>i<4||x[0]===flt.vak))([['all','Alle vakken'],['','Geen vak'],...vakOptions()]).map(([k,n])=>`<button class="chip" data-f="vak" data-v="${esc(k)}" aria-pressed="${flt.vak===k}">${items[k]?`<i style="background:${esc(items[k].color)}"></i>`:''}${esc(n)}</button>`).join('')}${vakOptions().length>2?`<button class="chip" data-more aria-expanded="${allVak}">${allVak?'Minder ▴':'Meer ▾'}</button>`:''}</div>${l.map(t=>row(t,true)).join('')||'<p class="empty">Geen taken gevonden.</p>'}</section>`
  +box('Automatische planning',num('hours','Uren studeren per dag')+`<label><input type="checkbox" data-pref="weekend" ${c.weekend?'checked':''}> Ook in het weekend</label>`+autoPlan())
  +box('Herinneringen',num('warn','Taken: dagen op voorhand')+num('exam','Toetsen en examens: dagen op voorhand'))+'</div>';
 }
@@ -482,12 +484,63 @@ document.addEventListener('change',e=>{const t=e.target,v=t.type==='checkbox'?t.
 document.addEventListener('change',e=>{const k=e.target.dataset.check;if(k)save(k,{...items[k],done:e.target.checked})});
 addEventListener('hashchange',()=>{if(draft&&location.hash!==draft.hash)draft=null;armed='';urlDraft='';render()});
 
+let cloudUid='',fresh=false;
+const FIREBASE={apiKey:"AIzaSyAZ3_GuYKwX2nGLpndNC25WrrtcLAvUnng",authDomain:"toledo-2.firebaseapp.com",projectId:"toledo-2",storageBucket:"toledo-2.firebasestorage.app",messagingSenderId:"957121748494",appId:"1:957121748494:web:5d444b35e90eab6e5fe65f"};
+const flag=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){return null}};
+
+async function startCloud(){
+ const was=flag('plannerCloud');
+ if(was)status('Je account wordt geladen…');else local();
+ try{
+  const url=n=>`https://www.gstatic.com/firebasejs/13.5.1/firebase-${n}.js`;
+  const [A,U,F]=await Promise.all([import(url('app')),import(url('auth')),import(url('firestore'))]);
+  const app=A.initializeApp(FIREBASE),auth=U.getAuth(app);
+  const db=F.initializeFirestore(app,{ignoreUndefinedProperties:true,localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
+  const btn=$('#login');let stop=null;
+  btn.hidden=false;
+  btn.onclick=async()=>{
+   try{
+    if(!auth.currentUser){await U.signInWithPopup(auth,new U.GoogleAuthProvider());return}
+    flag('planner',JSON.stringify(items));flag('plannerSyncId',null);flag('plannerCloud',null);
+    await U.signOut(auth);location.reload();
+   }catch(e){status('Inloggen is niet gelukt ('+(e.code||e.message)+').')}
+  };
+  U.onAuthStateChanged(auth,user=>{
+   stop?.();stop=null;
+   if(!user){
+    btn.textContent='Inloggen met Google';
+    if(cloudUid||was){flag('plannerSyncId',null);cloudUid='';col=null;flag('plannerCloud',null);local()}
+    return;
+   }
+   btn.textContent='Uitloggen ('+(user.displayName||user.email)+')';
+   cloudUid=user.uid;fresh=false;ready=false;flag('plannerCloud','1');status('Je account wordt geladen…');
+   const ref=F.collection(db,'users',user.uid,'items');
+   col={doc:id=>({set:v=>F.setDoc(F.doc(ref,id),v),delete:()=>F.deleteDoc(F.doc(ref,id))})};
+   stop=F.onSnapshot(ref,{includeMetadataChanges:true},snap=>{
+    const server=!snap.metadata.fromCache;
+    if(!server&&snap.empty)return;
+    items=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()]));
+    ready=true;fresh=fresh||server;
+    // gegevens van voor het inloggen eenmalig mee naar je account nemen
+    if(server&&!flag('migrated-'+user.uid)){
+     flag('migrated-'+user.uid,'1');
+     let old={};try{old=JSON.parse(flag('planner'))||{}}catch(e){}
+     Object.entries(old).forEach(([k,v])=>{if(!items[k])save(k,v)});
+    }
+    status(server?'Ingelogd: je gegevens worden gesynchroniseerd.':'Offline: wijzigingen worden later gesynchroniseerd.');
+    if(!$('#dlg').open)render();
+    sync();
+   },e=>status('Je gegevens konden niet geladen worden ('+e.code+'). Controleer de databaseregels in Firebase.'));
+  });
+ }catch(e){status('Inloggen is nu niet beschikbaar. Controleer je verbinding en ververs de pagina.')}
+}
+
 function local(){
  try{items=JSON.parse(localStorage.getItem('planner'))||{}}catch(e){}
  ready=true;status('Voor en door studenten. - We know what you want!');render();sync();
 }
 (async()=>{
- if(!window.claude?.use)return local();
+ if(!window.claude?.use)return startCloud();
  const db=await window.claude.use('db'),user=await window.claude.use('user');
  const uid=user&&await user.id();
  if(!db||!uid)return local();
