@@ -76,7 +76,13 @@ input:not([type=checkbox]),textarea,select{width:100%;background:var(--bg);borde
 .nums{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:14px}.nums b{font:700 1.8rem "Bricolage Grotesque",sans-serif;display:block}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(430px,92vw)}
 dialog label{display:block;margin:10px 0}
-.acct{margin-left:auto;display:flex;gap:6px}#gear{font-size:1.15rem;line-height:1;padding:6px 10px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}.acct{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-self:center}
+.tools{display:flex;gap:8px;flex-wrap:wrap}.tools input{flex:1 1 240px}
+html{scrollbar-gutter:stable}html:has(dialog[open]){overflow:hidden}dialog{overscroll-behavior:contain;max-height:86vh}
+#news,#extpop{width:min(560px,94vw)}.head{display:flex;justify-content:space-between;align-items:center;gap:10px}.head h2{margin:0}.x{font-size:1.3rem;line-height:1;border:0;background:none}
+.item{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}.item h3{margin:0 0 2px}.item p{white-space:pre-wrap;margin:8px 0}
+#newsedit textarea{min-height:160px}.foot{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:18px}
+#gear{font-size:1.15rem;line-height:1;padding:6px 10px}
 #login{background:#f2a93b;border-color:#f2a93b;color:#2a1a00;font-weight:600}
 .page{max-width:440px;margin:0 auto}.page[hidden]{display:none}.page label{display:block;margin:10px 0}.page button{min-height:42px}
 .wide-btn{display:block;width:100%;margin-top:8px}.or{text-align:center;color:var(--soft);font-size:.86rem}.au-msg{color:var(--bad)}.au-msg:empty{display:none}
@@ -85,10 +91,10 @@ body.sub .fab{display:none}
 </head>
 <body>
 <div class="wrap" id="home-page">
-<h1>Toledo 2.0</h1>
-<div class="meta" id="status" role="status">Je gegevens worden geladen…</div>
-<div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><a class="btn" href="https://notebook.google.com/" target="_blank" rel="noopener">NotebookLM</a><button id="impbtn">Vakken koppelen</button><button id="setbtn">Instellingen</button><span class="acct"><button id="login">Inloggen</button><button id="gear" title="Accountinstellingen" aria-label="Accountinstellingen">&#9881;&#65038;</button></span></div>
-<input id="q" type="search" placeholder="Zoek in vakken, taken, notities en websites" aria-label="Zoeken"><div id="res"></div>
+<div class="top"><div><h1>Toledo 2.0</h1><div class="meta" id="status" role="status">Je gegevens worden geladen…</div></div>
+<span class="acct"><button id="newsbtn">Nieuws</button><button id="addnews" hidden>Nieuws toevoegen</button><button id="login">Inloggen</button><button id="gear" title="Accountinstellingen" aria-label="Accountinstellingen">&#9881;&#65038;</button></span></div>
+<div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><a class="btn" href="https://notebook.google.com/" target="_blank" rel="noopener">NotebookLM</a></div>
+<div class="tools"><input id="q" type="search" placeholder="Zoek in vakken, taken, notities en websites" aria-label="Zoeken"><button id="impbtn">Vakken koppelen</button><button id="setbtn">Instellingen</button></div><div id="res"></div>
 <div class="meta" id="link"></div>
 <nav id="tabs"></nav>
 <div id="laybar" hidden><span class="meta">Sleep om te verplaatsen, trek aan ◢ voor de grootte</span><button data-lay="reset">Standaard</button><button data-lay="cancel">Annuleren</button><button class="main" data-lay="save">Opslaan</button></div>
@@ -96,8 +102,6 @@ body.sub .fab{display:none}
 </div>
 <div class="wrap page" id="login-page" hidden><p><a class="btn" href="#home">Terug</a></p><h1>Inloggen</h1>
 <button class="wide-btn" data-au-in="google.com">Doorgaan met Google</button>
-<button class="wide-btn" data-au-in="microsoft.com">Doorgaan met Microsoft</button>
-<button class="wide-btn" data-au-in="apple.com">Doorgaan met Apple</button>
 <p class="or">of met je e-mailadres</p>
 <form id="au-form">
 <label>E-mailadres<input id="au-email" type="email" autocomplete="email" required></label>
@@ -107,6 +111,15 @@ body.sub .fab{display:none}
 <button class="wide-btn icon" id="au-reset">Wachtwoord vergeten?</button>
 <p class="au-msg" role="alert"></p></div>
 <div class="wrap page" id="account-page" hidden><p><a class="btn" href="#home">Terug</a></p><h1>Account</h1><div id="account"></div><p class="au-msg" role="alert"></p></div>
+<dialog id="news" aria-labelledby="news-title"><div class="head"><h2 id="news-title">Nieuws</h2><button class="x" data-shut aria-label="Sluiten">&times;</button></div><div id="newslist"></div></dialog>
+<dialog id="newsedit" aria-labelledby="ne-title"><form id="ne-form"><h2 id="ne-title">Nieuws toevoegen</h2>
+<label>Titel<input id="ne-head" maxlength="120" required></label><label>Bericht<textarea id="ne-text" maxlength="5000" required></textarea></label>
+<p class="au-msg" id="ne-msg" role="alert"></p><div class="foot"><button type="button" data-shut>Annuleren</button><button class="main" id="ne-send">Publiceren</button></div></form></dialog>
+<dialog id="extpop" aria-labelledby="ext-title"><div class="head"><h2 id="ext-title">De extensie is niet actief</h2><button class="x" data-shut aria-label="Sluiten">&times;</button></div>
+<p>Met Toledo Organizer komen je vakken en deadlines uit Toledo vanzelf op deze site.</p>
+<div id="perks" hidden><ul><li>Koppel je Toledo-vakken aan de vakken op deze site.</li><li>Deadlines en toetsen uit Toledo verschijnen bij je taken.</li><li>Taken en lessen worden tussen Toledo en deze site uitgewisseld.</li><li>Orden je Toledo-vakken in eigen groepen.</li><li>Krijg een netter overzicht op je vakpagina's.</li></ul></div>
+<p class="meta">Na het downloaden pak je de zip uit en laad je de map via chrome://extensions (ontwikkelaarsmodus, "Uitgepakte extensie laden").</p>
+<div class="foot"><button id="perksbtn" aria-expanded="false">Voordelen</button><a class="btn main" href="toledo-organizer.zip" download>Download</a></div></dialog>
 <dialog id="dlg"><form id="form" method="dialog"><h2 id="dtitle"></h2><div id="fields"></div>
 <div class="bar"><button class="main" value="ok">Bewaren</button><button type="button" id="cancel">Annuleren</button></div></form></dialog>
 <button class="main fab" data-add="deadline">+ Taak</button>
@@ -183,6 +196,7 @@ function askExt(){
 }
 const noExt=()=>{if(!$('#err').open)$('#err').showModal()};
 setInterval(()=>{if(ready&&!flag('plannerPaused'))askExt()},30000);
+let extSeen=false;
 const GATED='#impbtn,[data-import],[data-importall],[data-merge],[data-unlink]';
 document.addEventListener('click',e=>{
  const b=e.target.closest(GATED);if(!b||!ready)return;
@@ -195,6 +209,7 @@ document.addEventListener('click',e=>{
 addEventListener('message',e=>{
  const m=e.data;
  if(e.source!==window||e.origin!==location.origin||m?.from!=='toledo-ext')return;
+ extSeen=true;if($('#extpop').open)$('#extpop').close();
  if(m.hello){linked='Extensie gevonden';return sync()}
  if(m.error){answer(false);linked='Synchroniseren mislukt: '+m.error;return showLink()}
  if(m.ok)answer(true);
@@ -508,7 +523,7 @@ let cloudUid='',fresh=false;
 const FIREBASE={apiKey:"AIzaSyAZ3_GuYKwX2nGLpndNC25WrrtcLAvUnng",authDomain:"toledo-2.firebaseapp.com",projectId:"toledo-2",storageBucket:"toledo-2.firebasestorage.app",messagingSenderId:"957121748494",appId:"1:957121748494:web:5d444b35e90eab6e5fe65f"};
 const flag=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){return null}};
 
-const PROVIDERS={'google.com':'Google','microsoft.com':'Microsoft','apple.com':'Apple',password:'E-mail en wachtwoord'};
+const PROVIDERS={'google.com':'Google',password:'E-mail en wachtwoord'};
 const ERRORS={
  'auth/invalid-credential':'E-mailadres of wachtwoord klopt niet.',
  'auth/invalid-email':'Dit is geen geldig e-mailadres.',
@@ -528,17 +543,12 @@ const run=async f=>{
  if(!fb)return auMsg('Inloggen wordt nog geladen. Probeer zo opnieuw.');
  try{await f()}catch(e){if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')auMsg(ERRORS[e.code]||'Dat is niet gelukt ('+(e.code||e.message)+').')}
 };
-function provider(id){
- if(id==='google.com')return new fb.U.GoogleAuthProvider();
- const p=new fb.U.OAuthProvider(id);
- if(id==='apple.com'){p.addScope('email');p.addScope('name')}
- return p;
-}
+function provider(){return new fb.U.GoogleAuthProvider()}
 function accountPage(){
  const user=fb?.auth.currentUser;
  if(!user){$('#account').innerHTML='<p>Log eerst in om je account te beheren.</p><a class="btn main" href="#inloggen">Inloggen</a>';return}
  const have=user.providerData.map(p=>p.providerId);
- $('#account').innerHTML=`<p class="meta">${esc(user.email||'')}</p><h2>Gekoppelde manieren om in te loggen</h2>`+Object.entries(PROVIDERS).map(([id,name])=>{
+ $('#account').innerHTML=`<p class="meta">${esc(user.email||'')}<br>Gebruikers-ID: ${esc(user.uid)}</p><h2>Gekoppelde manieren om in te loggen</h2>`+Object.entries(PROVIDERS).map(([id,name])=>{
   const on=have.includes(id);
   const action=on?`<button data-au-off="${id}" ${have.length<2?'disabled title="Dit is je enige manier om in te loggen"':''}>Ontkoppelen</button>`:id==='password'?'':`<button class="main" data-au-link="${id}">Koppelen</button>`;
   return `<div class="row"><div class="body"><b>${name}</b><div class="meta">${on?'Gekoppeld':'Niet gekoppeld'}</div></div>${action}</div>`;
@@ -592,6 +602,49 @@ function wipe(){
 }
 showPage();
 
+let news=[],isAdmin=false,newsId=null,newsError='';
+const when=t=>new Date(t).toLocaleString('nl-BE',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+function newsList(){
+ $('#newslist').innerHTML=newsError?`<p class="au-msg">${newsError}</p>`:news.map(n=>`<article class="item"><h3>${esc(n.title)}</h3><div class="meta">Gepubliceerd op ${when(n.created)}${n.edited?', aangepast op '+when(n.edited):''}</div><p>${esc(n.text)}</p>${isAdmin?`<button data-news-edit="${esc(n.id)}">Aanpassen</button> <button data-news-del="${esc(n.id)}">Verwijderen</button>`:''}</article>`).join('')||'<p class="empty">Er is nog geen nieuws.</p>';
+}
+function editNews(id){
+ const n=news.find(x=>x.id===id);newsId=n?id:null;
+ $('#ne-form').reset();$('#ne-msg').textContent='';
+ $('#ne-title').textContent=n?'Nieuws aanpassen':'Nieuws toevoegen';
+ if(n){$('#ne-head').value=n.title;$('#ne-text').value=n.text}
+ $('#newsedit').showModal();
+}
+function setAdmin(v){isAdmin=v;$('#addnews').hidden=!v;newsList()}
+$('#newsbtn').onclick=()=>{newsList();$('#news').showModal()};
+$('#addnews').onclick=()=>editNews();
+$('#perksbtn').onclick=e=>{const p=$('#perks');p.hidden=!p.hidden;e.target.setAttribute('aria-expanded',!p.hidden)};
+$('#extpop').addEventListener('close',()=>{try{sessionStorage.setItem('extpop','weg')}catch(e){}});
+setTimeout(()=>{
+ let closed;try{closed=sessionStorage.getItem('extpop')}catch(e){}
+ if(!extSeen&&!closed&&!$('#home-page').hidden&&!document.querySelector('dialog[open]'))$('#extpop').showModal();
+},3000);
+document.addEventListener('click',async e=>{
+ if(e.target.closest('[data-shut]'))return e.target.closest('dialog').close();
+ const ed=e.target.closest('[data-news-edit]'),del=e.target.closest('[data-news-del]');
+ if(ed)editNews(ed.dataset.newsEdit);
+ if(del&&confirm('Dit bericht voor iedereen verwijderen?')){
+  try{await fb.F.deleteDoc(fb.F.doc(fb.db,'news',del.dataset.newsDel))}catch(err){alert('Verwijderen is niet gelukt ('+(err.code||err.message)+').')}
+ }
+});
+$('#ne-form').onsubmit=async e=>{
+ e.preventDefault();
+ const title=$('#ne-head').value.trim(),text=$('#ne-text').value.trim();
+ if(!title||!text){$('#ne-msg').textContent='Vul een titel en een bericht in.';return}
+ $('#ne-send').disabled=true;
+ try{
+  const{F,db}=fb;
+  if(newsId)await F.updateDoc(F.doc(db,'news',newsId),{title,text,edited:Date.now()});
+  else await F.addDoc(F.collection(db,'news'),{title,text,created:Date.now()});
+  $('#newsedit').close();
+ }catch(err){$('#ne-msg').textContent='Publiceren is niet gelukt ('+(err.code||err.message)+').'}
+ $('#ne-send').disabled=false;
+};
+
 async function startCloud(){
  const was=flag('plannerCloud');
  if(was)status('Je account wordt geladen…');else local();
@@ -602,7 +655,10 @@ async function startCloud(){
   const db=F.initializeFirestore(app,{ignoreUndefinedProperties:true,localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
   const btn=$('#login');let stop=null;
   auth.languageCode='nl';
-  fb={U,auth,logout:async()=>{
+  F.onSnapshot(F.collection(db,'news'),snap=>{
+   news=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>b.created-a.created);newsError='';newsList();
+  },()=>{newsError='Het nieuws kon niet geladen worden.';newsList()});
+  fb={U,F,db,auth,logout:async()=>{
    const saved=await Promise.race([F.waitForPendingWrites(db).then(()=>true),new Promise(r=>setTimeout(()=>r(false),4000))]);
    if(!saved&&!confirm('Nog niet alles is bewaard in je account. Toch uitloggen?'))return;
    await U.signOut(auth);
@@ -615,6 +671,7 @@ async function startCloud(){
     showPage();return;
    }
    btn.textContent='Uitloggen';flag('plannerPaused',null);
+   F.getDoc(F.doc(db,'admins',user.uid)).then(d=>setAdmin(d.exists()),()=>setAdmin(false));
    showPage();
    cloudUid=user.uid;fresh=false;ready=false;flag('plannerCloud','1');status('Je account wordt geladen…');
    const ref=F.collection(db,'users',user.uid,'items');
