@@ -172,7 +172,8 @@ dialog,dialog.wide,#news,#extpop,#auth{width:100%;max-width:100%;margin:auto 0 0
 <dialog id="popedit" class="wide" aria-label="Pop-up bewerken"><form id="pe-form"><h2>Pop-up bewerken</h2>
 <label>Titel<input id="pe-title" maxlength="100" required></label><label>Tekst<textarea id="pe-text" rows="5" maxlength="3000"></textarea></label>
 <label>Extra tekst (voor de knop "Extra tekst tonen")<textarea id="pe-extra" rows="3" maxlength="3000"></textarea></label>
-<div id="pe-custom"><label><input type="checkbox" id="pe-active"> Aan voor iedereen</label><label><input type="checkbox" id="pe-every"> Bij elk bezoek opnieuw tonen</label></div>
+<div id="pe-custom"><label>Tonen aan<select id="pe-aud"><option value="all">Iedereen</option><option value="users">Alleen ingelogde gebruikers</option><option value="guests">Alleen niet-ingelogde bezoekers</option><option value="one">Eén specifieke gebruiker</option></select></label>
+<label id="pe-userlabel" hidden>Gebruiker<select id="pe-user"></select></label><label><input type="checkbox" id="pe-active"> Staat aan</label><label><input type="checkbox" id="pe-every"> Bij elk bezoek opnieuw tonen</label></div>
 <h3>Knoppen</h3><div id="pe-buttons"></div><button type="button" data-pop="addbtn">+ Knop</button>
 <p class="au-msg" id="pe-msg" role="alert"></p><div class="foot"><button type="button" data-shut>Annuleren</button><button type="button" data-pop="preview">Voorbeeld</button><button class="main">Opslaan</button></div></form></dialog>
 <dialog id="newsedit" aria-labelledby="ne-title"><form id="ne-form"><h2 id="ne-title">Nieuws toevoegen</h2>
@@ -750,7 +751,16 @@ const BUILTIN={
  news:{name:'Nieuws',title:'Nieuws',text:'',extra:'',buttons:[]},
  error:{name:'Geen verbinding met de extensie',title:'Geen verbinding met de extensie',text:'Deze actie heeft Toledo Organizer nodig. Controleer in chrome://extensions of de extensie aan staat, ververs deze pagina en probeer opnieuw.',extra:'',buttons:[{label:'Sluiten',act:'close',main:true}]}
 };
-let popups={},editing=null;
+let popups={},pubPops={},privPops={},editing=null;
+const AUD={all:'Iedereen',users:'Ingelogde gebruikers',guests:'Niet-ingelogde bezoekers',one:'Eén gebruiker'};
+const docsMap=snap=>Object.fromEntries(snap.docs.map(d=>[d.id,d.data()]));
+function mergePops(){popups={...pubPops,...privPops};paintPopups();if(isAdmin)popList()}
+// Persoonlijke pop-ups staan apart, zodat alleen die gebruiker (en een admin) ze kan lezen.
+const popCol=id=>privPops[id]?'userpopups':'popups';
+const forMe=p=>{const u=fb?.auth.currentUser;return p.aud==='users'?!!u:p.aud==='guests'?!u:p.aud==='one'?u?.uid===p.uid:true};
+const userName=uid=>users.find(u=>u.id===uid)?.email||uid;
+const showUser=()=>$('#pe-userlabel').hidden=$('#pe-aud').value!=='one';
+$('#pe-aud').onchange=showUser;
 const popData=id=>({...BUILTIN[id],...popups[id]});
 const popButtons=l=>(l||[]).map(b=>`<button type="button" class="${b.main?'main':''}" data-pact="${esc(b.act)}" data-purl="${esc(b.url||'')}">${esc(b.label)}</button>`).join('');
 const popBody=p=>`<div class="ptext">${esc(p.text)}</div><div class="ptext more" hidden>${esc(p.extra)}</div><div class="foot">${popButtons(p.buttons)}</div>`;
@@ -768,20 +778,21 @@ function maybePopup(){
  if(!ready||$('#home-page').hidden||document.querySelector('dialog[open]'))return;
  for(const[id,p]of custom()){
   let seen;try{seen=seenStore(p).getItem('pop-'+id)}catch(e){}
-  if(!p.active||seen===String(p.updated))continue;
+  if(!p.active||!forMe(p)||seen===String(p.updated))continue;
   try{seenStore(p).setItem('pop-'+id,p.updated)}catch(e){}
   return showPop(id,p);
  }
 }
 function popList(){
  const row=(id,title,meta,btns)=>`<div class="row"><div class="body"><b>${esc(title)}</b><div class="meta">${meta}</div></div><div>${['edit:Bewerken','view:Voorbeeld',...btns].map(x=>{const[op,l]=x.split(':');return `<button data-pop="${op}" data-pid="${esc(id)}">${l}</button>`}).join(' ')}</div></div>`;
- $('#ad-pops').innerHTML=custom().map(([id,p])=>row(id,p.title,p.active?'Staat aan':'Staat uit',[p.active?'toggle:Uitzetten':'toggle:Aanzetten','del:Verwijderen'])).join('')+Object.entries(BUILTIN).map(([id,p])=>row(id,p.name,popups[id]?'Ingebouwd, aangepast':'Ingebouwd',popups[id]?['del:Standaard herstellen']:[])).join('');
+ $('#ad-pops').innerHTML=custom().map(([id,p])=>row(id,p.title,(p.active?'Staat aan':'Staat uit')+', voor: '+esc(p.aud==='one'?userName(p.uid):AUD[p.aud||'all']),[p.active?'toggle:Uitzetten':'toggle:Aanzetten','del:Verwijderen'])).join('')+Object.entries(BUILTIN).map(([id,p])=>row(id,p.name,popups[id]?'Ingebouwd, aangepast':'Ingebouwd',popups[id]?['del:Standaard herstellen']:[])).join('');
 }
 function buttonRow(b={label:'',act:'close'}){
  $('#pe-buttons').insertAdjacentHTML('beforeend',`<div class="pbtn"><input class="pl" maxlength="40" placeholder="Tekst op de knop" aria-label="Tekst op de knop" value="${esc(b.label)}"><select class="pa" aria-label="Actie">${Object.entries(ACTIONS).map(([k,v])=>`<option value="${k}" ${k===b.act?'selected':''}>${v}</option>`).join('')}</select><input class="pu" placeholder="https://… (bij Link openen)" aria-label="Link" value="${esc(b.url||'')}"><label><input type="checkbox" class="pm" ${b.main?'checked':''}> Opvallend</label><button type="button" data-pop="rm">Weg</button></div>`);
 }
 function readPop(){
- return{title:$('#pe-title').value.trim(),text:$('#pe-text').value,extra:$('#pe-extra').value,every:$('#pe-every').checked,active:$('#pe-active').checked,
+ const aud=$('#pe-aud').value;
+ return{aud,uid:aud==='one'?$('#pe-user').value:'',title:$('#pe-title').value.trim(),text:$('#pe-text').value,extra:$('#pe-extra').value,every:$('#pe-every').checked,active:$('#pe-active').checked,
   buttons:[...document.querySelectorAll('.pbtn')].map(r=>({label:r.querySelector('.pl').value.trim(),act:r.querySelector('.pa').value,url:r.querySelector('.pu').value.trim(),main:r.querySelector('.pm').checked})).filter(b=>b.label)};
 }
 function editPop(id){
@@ -789,6 +800,9 @@ function editPop(id){
  $('#pe-form').reset();$('#pe-msg').textContent='';
  $('#pe-title').value=p.title;$('#pe-text').value=p.text;$('#pe-extra').value=p.extra||'';$('#pe-every').checked=!!p.every;$('#pe-active').checked=p.active!==false;
  $('#pe-custom').hidden=!!BUILTIN[id];$('#pe-buttons').innerHTML='';(p.buttons||[]).forEach(buttonRow);
+ $('#pe-user').innerHTML=users.filter(u=>u.email!==ADMIN_EMAIL).map(u=>`<option value="${esc(u.id)}">${esc(u.email||u.id)}</option>`).join('');
+ if(p.uid&&!users.some(u=>u.id===p.uid))$('#pe-user').add(new Option(p.uid,p.uid));
+ $('#pe-aud').value=p.aud||'all';if(p.uid)$('#pe-user').value=p.uid;showUser();
  $('#popedit').showModal();
 }
 document.addEventListener('click',async e=>{
@@ -815,8 +829,8 @@ document.addEventListener('click',async e=>{
   return BUILTIN[pid]?$(pid==='error'?'#err':'#extpop').showModal():showPop(pid,popups[pid]);
  }
  try{
-  if(pop==='toggle')await F.setDoc(F.doc(db,'popups',pid),{...popups[pid],active:!popups[pid].active,updated:Date.now()});
-  if(pop==='del'&&confirm(BUILTIN[pid]?'Standaardtekst en knoppen herstellen?':'Deze pop-up verwijderen?'))await F.deleteDoc(F.doc(db,'popups',pid));
+  if(pop==='toggle')await F.setDoc(F.doc(db,popCol(pid),pid),{...popups[pid],active:!popups[pid].active,updated:Date.now()});
+  if(pop==='del'&&confirm(BUILTIN[pid]?'Standaardtekst en knoppen herstellen?':'Deze pop-up verwijderen?'))await F.deleteDoc(F.doc(db,popCol(pid),pid));
  }catch(err){auMsg('Dat is niet gelukt ('+(err.code||err.message)+').')}
 });
 $('#pe-form').onsubmit=async e=>{
@@ -824,8 +838,12 @@ $('#pe-form').onsubmit=async e=>{
  if(!p.title)return $('#pe-msg').textContent='Vul een titel in.';
  if(p.buttons.some(b=>b.act==='link'&&!/^https?:\/\//i.test(b.url)))return $('#pe-msg').textContent='Een link moet met https:// beginnen.';
  try{
-  const ref=editing?F.doc(db,'popups',editing):F.doc(F.collection(db,'popups'));
-  await F.setDoc(ref,p);$('#popedit').close();
+  if(p.aud==='one'&&!p.uid)return $('#pe-msg').textContent='Kies een gebruiker.';
+  const col=p.aud==='one'?'userpopups':'popups',old=editing&&popups[editing]?popCol(editing):col;
+  const ref=editing?F.doc(db,col,editing):F.doc(F.collection(db,col));
+  await F.setDoc(ref,p);
+  if(old!==col)await F.deleteDoc(F.doc(db,old,editing));
+  $('#popedit').close();
  }catch(err){$('#pe-msg').textContent='Opslaan is niet gelukt ('+(err.code||err.message)+').'}
 };
 paintPopups();
@@ -871,7 +889,7 @@ async function startCloud(){
    news=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>b.created-a.created);newsError='';newsList();
   },()=>{newsError='Het nieuws kon niet geladen worden.';newsList()});
   F.onSnapshot(F.doc(db,'site','config'),d=>{const t=d.data()?.banner||'';$('#banner').textContent=t;$('#banner').hidden=!t},()=>{});
-  F.onSnapshot(F.collection(db,'popups'),snap=>{popups=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()]));paintPopups();if(isAdmin)popList()},()=>{});
+  F.onSnapshot(F.collection(db,'popups'),snap=>{pubPops=docsMap(snap);mergePops()},()=>{});
   fb={U,F,db,auth,logout:async()=>{
    const saved=await Promise.race([F.waitForPendingWrites(db).then(()=>true),new Promise(r=>setTimeout(()=>r(false),4000))]);
    if(!saved&&!confirm('Nog niet alles is bewaard in je account. Toch uitloggen?'))return;
@@ -887,7 +905,11 @@ async function startCloud(){
    btn.textContent='Uitloggen';flag('plannerPaused',null);
    let profiled=false;
    F.getDoc(F.doc(db,'blocked',user.uid)).then(d=>{if(d.exists()){alert('Dit account is geblokkeerd door een beheerder.');U.signOut(auth)}},()=>{});
-   F.getDoc(F.doc(db,'admins',user.uid)).then(d=>setAdmin(d.exists()),()=>setAdmin(false));
+   F.getDoc(F.doc(db,'admins',user.uid)).then(d=>d.exists(),()=>false).then(admin=>{
+    setAdmin(admin);
+    const all=F.collection(db,'userpopups');
+    F.onSnapshot(admin?all:F.query(all,F.where('uid','==',user.uid)),snap=>{privPops=docsMap(snap);mergePops()},()=>{});
+   });
    showPage();
    cloudUid=user.uid;fresh=false;ready=false;flag('plannerCloud','1');status('Je account wordt geladen…');
    const ref=F.collection(db,'users',user.uid,'items');
