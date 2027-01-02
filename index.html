@@ -32,6 +32,7 @@ section,.btn,button{border-radius:12px}
 :root[data-skin=middernacht]{color-scheme:dark;--bg:#000;--card:#101216;--ink:#eef0f4;--soft:#9aa1ad;--line:#2a2e37;--acc:#5cc8e6;--on:#000}
 .imp{flex-wrap:wrap}.imp .body{flex:1 0 100%}.imp select{flex:1;width:0;min-width:0}
 dialog{overflow-x:hidden}.bar select{max-width:100%;min-width:0}
+dialog.wide{width:min(960px,96vw);max-height:92vh}.parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:12px;align-items:start}.part{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0;overflow-wrap:anywhere}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0)}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
 .wrap{max-width:1060px;margin:auto;padding:20px 16px 50px}
@@ -88,7 +89,7 @@ const status=t=>$('#status').textContent=t;
 const vakId=()=>{const id=location.hash.slice(5);return items[id]?.type==='vak'?id:''};
 
 const FORMS={
-vak:['Vak',[['title','Naam van het vak'],['color','Kleur','color'],['notebook','Link naar de notebook van dit vak (optioneel)']]],
+vak:['Vak',[['title','Naam van het vak'],['color','Kleur','color'],['toledo','Gekoppeld Toledo-vak','toledo'],['notebook','Link naar de notebook van dit vak (optioneel)']]],
 deadline:['Taak',[['title','Wat moet je doen?'],['date','Deadline (optioneel)','date'],['time','Uur (optioneel)','time'],['vak','Vak','vak'],['kind','Soort','Taak,Toets,Examen'],['prio','Prioriteit','normaal,laag,hoog,dringend'],['mins','Geschatte tijd in minuten','number']]],
 plan:['Planning',[['title','Wat ga je doen?'],['date','Dag','date'],['time','Uur (optioneel)','time']]],
 note:['Notitie',[['title','Titel'],['text','Notitie','area']]],
@@ -99,16 +100,17 @@ function edit(type,id,preset={}){
  if(type==='deadline'&&!id)preset={vak:vakId(),mins:60,...preset};
  const old=items[id]||preset,[name,fields]=FORMS[type];
  $('#dtitle').textContent=name+(id?' aanpassen':' toevoegen');
- $('#fields').innerHTML=fields.map(([k,l,t])=>`<label>${l}${t==='vak'||t?.includes(',')?select(k,t==='vak'?[['','Geen vak'],...vakOptions()]:t.split(',').map(x=>[x,x]),old[k]):t==='area'?`<textarea name="${k}" rows="4">${esc(old[k])}</textarea>`:`<input name="${k}" type="${t||'text'}" value="${esc(old[k])}" ${k==='title'||k==='url'||(k==='date'&&type!=='deadline')?'required':''}>`}</label>`).join('');
+ $('#fields').innerHTML=fields.map(([k,l,t])=>`<label>${l}${t==='toledo'?select(k,[['','Niet gekoppeld'],...courses().filter(c=>!linkedVak(c)||linkedVak(c)===id).map(c=>[c,c])],links(items[id])[0]):t==='vak'||t?.includes(',')?select(k,t==='vak'?[['','Geen vak'],...vakOptions()]:t.split(',').map(x=>[x,x]),old[k]):t==='area'?`<textarea name="${k}" rows="4">${esc(old[k])}</textarea>`:`<input name="${k}" type="${t||'text'}" value="${esc(old[k])}" ${k==='title'||k==='url'||(k==='date'&&type!=='deadline')?'required':''}>`}</label>`).join('');
  $('#form').onsubmit=()=>{
   const data=Object.fromEntries(new FormData($('#form')));
   if(type==='link'&&!/^https?:\/\//i.test(data.url))data.url='https://'+data.url;
   const key=id||'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   if(data.vak?.startsWith('t:')){data.course=data.vak.slice(2);data.vak=linkedVak(data.course)}
   else if('vak' in data){const l=links(items[data.vak]);data.course=l.includes(items[id]?.course)?items[id].course:l[0]||''}
-  if(type==='vak'&&id)data.toledo=links(items[id]);
+  if(type==='vak')data.toledo=data.toledo?[data.toledo]:[];
   save(key,{...items[id],type,vak:items[id]?.vak??vakId(),color:items[id]?.color??COLORS[all('vak').length%6],...data});
   if(type==='link')urlDraft='';
+  if(type==='vak'&&data.toledo[0])tasks().filter(t=>t.course===data.toledo[0]&&!items[t.vak]).forEach(({id:k})=>save(k,{...items[k],vak:key}));
   if(type==='vak'&&!id)location.hash='vak-'+key;
   render();
  };
@@ -217,6 +219,7 @@ function weer(){
 const route=()=>box('Routeplanner',`<div class="bar"><input id="from" placeholder="Van" aria-label="Van" value="${esc(from)}"><input id="to" placeholder="Naar" aria-label="Naar" value="${esc(to)}"><button class="main" data-go>Route met openbaar vervoer</button></div><div class="bar">${out('https://www.belgiantrain.be/nl','NMBS')}${out('https://www.delijn.be/nl/','De Lijn')}${out('https://www.stib-mivb.be/','MIVB')}</div>`);
 
 function settings(){
+ $('#set').className='';
  const c=cfg(),off=Object.keys(NAMES).filter(k=>!c.widgets.includes(k));
  $('#set').innerHTML=`<h2>Instellingen</h2><p>Thema</p><div class="bar">${Object.entries(THEMES).map(([k,v])=>`<button data-theme-pick="${k}" class="${c.theme===k?'main':''}">${v}</button>`).join('')}</div>${c.theme==='custom'?Object.entries(CUSTOM).map(([k,x])=>`<label>${x[0]}<input type="color" data-color="${k}" value="${esc(c.custom?.[k]||x[1])}"></label>`).join(''):''}<p>Widgets op je homepagina</p>${c.widgets.map((k,i)=>`<div class="row"><div class="body">${NAMES[k]}</div><button data-move="${k}" data-by="-1" aria-label="${NAMES[k]} omhoog" ${i?'':'disabled'}>↑</button><button data-move="${k}" data-by="1" aria-label="${NAMES[k]} omlaag" ${i<c.widgets.length-1?'':'disabled'}>↓</button><button data-toggle="${k}">Weghalen</button></div>`).join('')}${off.map(k=>`<div class="row"><div class="body meta">${NAMES[k]}</div><button data-toggle="${k}">Toevoegen</button></div>`).join('')}<p><button class="main" data-close>Klaar</button></p>`;
 }
@@ -224,7 +227,7 @@ $('#setbtn').onclick=()=>{if(ready){settings();$('#set').showModal()}};
 
 const vakList=()=>Object.entries(items).filter(([,i])=>i.type==='vak').map(([k,i])=>[k,i.title]);
 const courses=()=>items.extcourses?.list||[];
-const links=v=>v?.toledo??(courses().includes(v?.title)?[v.title]:[]);
+const links=v=>(v?.toledo??(courses().includes(v?.title)?[v.title]:[])).slice(0,1);
 const linkedVak=t=>vakList().find(([k])=>links(items[k]).includes(t))?.[0]||'';
 const toImport=()=>courses().filter(t=>!linkedVak(t));
 const vakOptions=()=>[...vakList(),...courses().map(t=>['t:'+t,t+' (Toledo'+(linkedVak(t)?': '+items[linkedVak(t)].title:'')+')'])];
@@ -233,20 +236,26 @@ const PALETTE=[...COLORS,'#c2491d','#0d7a55','#8a2f4f','#2f5d8a','#7a6a12','#546
 function importVak(title,target){
  let id=target||linkedVak(title)||vakList().find(v=>v[1]===title)?.[0];
  if(!id){id=newId();save(id,{type:'vak',title,color:PALETTE[Math.floor(Math.random()*PALETTE.length)],toledo:[title]})}
- else save(id,{...items[id],toledo:[...new Set([...links(items[id]),title])]});
+ else save(id,{...items[id],toledo:[title]});
  tasks().filter(t=>t.course===title&&!items[t.vak]).forEach(({id:k})=>save(k,{...items[k],vak:id}));
  return id;
 }
 function mergeVak(from,to){
  const a=items[from],b=items[to];
- save(to,{...b,notebook:b.notebook||a.notebook||'',toledo:[...new Set([...links(b),...links(a)])]});
+ save(to,{...b,notebook:b.notebook||a.notebook||'',toledo:links(b).length?links(b):links(a)});
  Object.keys(items).filter(k=>items[k].vak===from).forEach(k=>save(k,{...items[k],vak:to}));
  save(from);
  if(location.hash==='#vak-'+from)location.hash='vak-'+to;
 }
 function importDialog(){
- const l=toImport();
- $('#set').innerHTML=`<h2>Vakken importeren</h2>${l.map(t=>`<div class="row imp"><div class="body">${esc(t)}</div>${select('to'+l.indexOf(t),[['','Als nieuw vak'],...vakList().map(([k,n])=>[k,'Koppel aan '+n])],'')}<button data-import="${esc(t)}">OK</button></div>`).join('')||'<p class="empty">Geen nieuwe vakken gevonden. Open eerst de startpagina van Toledo met de extensie en ververs dan deze pagina.</p>'}${vakList().length>1?`<h2>Vakken samenvoegen</h2><p class="meta">Alles van het eerste vak verhuist naar het tweede. Het eerste vak verdwijnt.</p><div class="bar">${select('mfrom',[['','Kies vak'],...vakList()],'')} naar ${select('mto',[['','Kies vak'],...vakList()],'')}<button data-merge>Samenvoegen</button></div>`:''}<p>${l.length?'<button class="main" data-importall>Alle overige als nieuw vak</button> ':''}<button data-close>Klaar</button></p>`;
+ const l=toImport(),vaks=vakList(),linked=vaks.filter(([k])=>links(items[k]).length),free=vaks.filter(([k])=>!links(items[k]).length);
+ const part=(t,h)=>`<div class="part"><h2>${t}</h2>${h}</div>`;
+ $('#set').className='wide';
+ $('#set').innerHTML=`<h2>Vakken koppelen</h2><div class="parts">`
+ +part('Al gekoppeld',linked.map(([k,n])=>`<div class="row"><div class="body"><b>${esc(n)}</b><div class="meta">Toledo: ${esc(links(items[k])[0])}</div></div><button data-unlink="${k}">Ontkoppelen</button></div>`).join('')||'<p class="empty">Nog niets gekoppeld.</p>')
+ +part('Nog te koppelen',l.map((t,i)=>`<div class="row imp"><div class="body">${esc(t)}</div>${select('to'+i,[['','Als nieuw vak'],...free.map(([k,n])=>[k,'Koppel aan '+n])],'')}<button data-import="${esc(t)}">OK</button></div>`).join('')||'<p class="empty">Geen Toledo-vakken meer over.</p>')
+ +(vaks.length>1?part('Vakken samenvoegen',`<p class="meta">Alles van het eerste vak verhuist naar het tweede, en het eerste verdwijnt. Zijn beide gekoppeld, dan blijft de koppeling van het tweede.</p><div class="bar">${select('mfrom',[['','Kies eerste vak'],...vaks],'')}${select('mto',[['','Kies tweede vak'],...vaks],'')}<button data-merge>Samenvoegen</button></div>`):'')
+ +`</div><p>${l.length?'<button class="main" data-importall>Alle overige als nieuw vak</button> ':''}<button data-close>Klaar</button></p>`;
 }
 $('#impbtn').onclick=()=>{if(ready){importDialog();$('#set').showModal()}};
 const select=(name,opts,val)=>`<select name="${name}" id="${name}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${v===(val??'')?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
@@ -336,7 +345,7 @@ document.addEventListener('click',e=>{
  else if(b.dataset.dup){const t=items[b.dataset.dup];save('i'+Date.now().toString(36),{...t,title:t.title+' (kopie)',done:false})}
  else if(b.dataset.import){importVak(b.dataset.import,b.previousElementSibling.value);importDialog()}
  else if('merge' in b.dataset){const f=$('#mfrom').value,t=$('#mto').value;if(f&&t&&f!==t){if(b.textContent==='Samenvoegen')b.textContent='Zeker? Klik nog eens';else{mergeVak(f,t);importDialog()}}}
- else if(b.dataset.unlink){save(b.dataset.unlink,{...items[b.dataset.unlink],toledo:[]})}
+ else if(b.dataset.unlink){save(b.dataset.unlink,{...items[b.dataset.unlink],toledo:[]});if($('#set').open)importDialog()}
  else if('importall' in b.dataset){toImport().forEach(importVak);importDialog()}
  else if(add)edit(add);
  else if(ed)edit(items[ed].type,ed);
