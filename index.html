@@ -48,6 +48,7 @@ dialog.wide{width:min(960px,96vw);max-height:92vh}.parts{display:grid;grid-templ
 .compact .row{padding:3px 0;border:0}.compact .link{padding:5px 10px;border-radius:8px}
 .seg{display:flex;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}.seg button{display:grid;place-items:center;min-width:36px;height:32px;padding:0 8px;border:0;background:none;border-radius:8px}.seg button[aria-pressed=true]{background:var(--acc);color:var(--on)}
 .blocks .row,.tiles .row{align-items:stretch!important}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:30px!important;padding:4px 12px}.chip i{width:10px;height:10px;border-radius:50%}.chip[aria-pressed=true]{background:var(--acc);color:var(--on)}
 *{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0)}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
 .wrap{max-width:1060px;margin:auto;padding:20px 16px 50px}
@@ -92,6 +93,7 @@ dialog label{display:block;margin:10px 0}
 <div class="bar"><button class="main" value="ok">Bewaren</button><button type="button" id="cancel">Annuleren</button></div></form></dialog>
 <button class="main fab" data-add="deadline">+ Taak</button>
 <dialog id="set"></dialog>
+<dialog id="err"><form method="dialog"><h2>Geen verbinding met de extensie</h2><p>Deze actie heeft Toledo Organizer nodig. Controleer in chrome://extensions of de extensie aan staat, ververs deze pagina en probeer opnieuw.</p><button class="main">Sluiten</button></form></dialog>
 <script>
 const $=s=>document.querySelector(s);
 const COLORS=['#3346c4','#0f7b6c','#b0446b','#9a5b00','#6d3fb5','#1e6fa8'];
@@ -117,8 +119,7 @@ function edit(type,id,preset={}){
  const old=items[id]||preset,[name,fields]=FORMS[type];
  $('#dtitle').textContent=name+(id?' aanpassen':' toevoegen');
  $('#fields').innerHTML=fields.map(([k,l,t])=>`<label>${l}${t==='toledo'?select(k,[['','Niet gekoppeld'],...courses().filter(c=>!linkedVak(c)||linkedVak(c)===id).map(c=>[c,c])],links(items[id])[0]):t==='vak'||t?.includes(',')?select(k,t==='vak'?[['','Geen vak'],...vakOptions()]:t.split(',').map(x=>[x,x]),old[k]):t==='area'?`<textarea name="${k}" rows="4">${esc(old[k])}</textarea>`:`<input name="${k}" type="${t||'text'}" value="${esc(old[k])}" ${k==='title'||k==='url'||(k==='date'&&type!=='deadline')?'required':''}>`}</label>`).join('');
- $('#form').onsubmit=()=>{
-  const data=Object.fromEntries(new FormData($('#form')));
+ const commit=data=>{
   if(type==='link'&&!/^https?:\/\//i.test(data.url))data.url='https://'+data.url;
   const key=id||'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   if(data.vak?.startsWith('t:')){data.course=data.vak.slice(2);data.vak=linkedVak(data.course)}
@@ -129,6 +130,13 @@ function edit(type,id,preset={}){
   if(type==='vak'&&data.toledo[0])tasks().filter(t=>t.course===data.toledo[0]&&!items[t.vak]).forEach(({id:k})=>save(k,{...items[k],vak:key}));
   if(type==='vak'&&!id)location.hash='vak-'+key;
   render();
+ };
+ $('#form').onsubmit=e=>{
+  const data=Object.fromEntries(new FormData($('#form')));
+  const needs=(type==='vak'&&(data.toledo||'')!==(links(items[id])[0]||''))||data.vak?.startsWith('t:');
+  if(!needs)return commit(data);
+  e.preventDefault();
+  askExt().then(ok=>{if(!ok)return noExt();$('#dlg').close();commit(data)});
  };
  if(type==='vak'&&id)$('#fields').innerHTML+=`<button type="button" data-layout="${id}">Positie veranderen</button>`;
  $('#dlg').showModal();
@@ -146,11 +154,31 @@ function sync(){
   postMessage({from:'planner',items,device},location.origin);
  },200);
 }
+let waiting=[];
+const answer=ok=>{waiting.splice(0).forEach(f=>f(ok))};
+function askExt(){
+ return new Promise(res=>{
+  const done=ok=>{clearTimeout(t);if(!ok){linked='Extensie niet bereikbaar';showLink()}res(ok)};
+  const t=setTimeout(()=>{waiting=waiting.filter(f=>f!==done);done(false)},2500);
+  waiting.push(done);sync();
+ });
+}
+const noExt=()=>{if(!$('#err').open)$('#err').showModal()};
+setInterval(()=>{if(ready)askExt()},30000);
+const GATED='#impbtn,[data-import],[data-importall],[data-merge],[data-unlink]';
+document.addEventListener('click',e=>{
+ const b=e.target.closest(GATED);if(!b||!ready)return;
+ if(b.dataset.ok){delete b.dataset.ok;return}
+ e.preventDefault();e.stopPropagation();
+ const again=b.dataset.unlink?`[data-unlink="${b.dataset.unlink}"]`:'';
+ askExt().then(ok=>{if(!ok)return noExt();const x=b.isConnected?b:again&&$(again);if(x){x.dataset.ok='1';x.click()}});
+},true);
 addEventListener('message',e=>{
  const m=e.data;
  if(e.source!==window||e.origin!==location.origin||m?.from!=='toledo-ext')return;
  if(m.hello){linked='Extensie gevonden';return sync()}
- if(m.error){linked='Synchroniseren mislukt: '+m.error;return showLink()}
+ if(m.error){answer(false);linked='Synchroniseren mislukt: '+m.error;return showLink()}
+ if(m.ok)answer(true);
  linked='Gesynchroniseerd met de extensie om '+new Date().toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'});showLink();
  Object.entries(m.set||{}).forEach(([k,v])=>save(k,v));
  (m.del||[]).forEach(k=>save(k));
@@ -312,13 +340,14 @@ function linkWidget(id,url){
  const pick=(k,o,val)=>`<div class="seg">${o.map(([x,t,i])=>`<button data-w="${k}" data-v="${x}" title="${t}" aria-label="${t}" aria-pressed="${x===val}">${i}</button>`).join('')}</div>`;
  return `<section><header><h2>Websites</h2><button class="main" data-add="link">+ Nieuwe website</button></header><div class="bar" style="justify-content:space-between">${pick('linkView',[['list','Lijst',svg('M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01')],['blocks','Blokjes',svg('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z')],['tiles','Grote tegels',svg('M4 4h16v16H4zM4 14h16')],['compact','Compact',svg('M4 5h16M4 10h16M4 15h16M4 20h16')]],view)}${pick('linkSort',[['added','Oudste eerst','🕘↑'],['new','Nieuwste eerst','🕘↓'],['az','Naam A–Z','A→Z'],['za','Naam Z–A','Z→A']],sort)}</div><div class="links ${esc(view)}">${l.map(([k,i])=>row({...i,id:k},false)).join('')||'<p class="empty">Nog geen websites. Klik op + Nieuwe website.</p>'}</div></section>`;
 }
+const seg=(k,o)=>`<div class="seg">${o.map(([v,t,i])=>`<button data-f="${k}" data-v="${v}" title="${t}" aria-label="${t}" aria-pressed="${flt[k]===v}">${i}</button>`).join('')}</div>`;
 function taskPage(){
  const c=prefs();
  const l=tasks().filter(t=>(flt.vak==='all'||(flt.vak.startsWith('t:')?t.course===flt.vak.slice(2):(items[t.vak]?t.vak:'')===flt.vak))&&(flt.state==='all'||(flt.state==='done')===!!t.done)&&!(flt.hide&&t.done))
   .sort((a,b)=>!!a.done-!!b.done||(flt.sort==='prio'?(RANK[b.prio]??1)-(RANK[a.prio]??1):0)||byDate(a,b));
  const f=(k,o)=>select('f-'+k,o,flt[k]);
  const num=(k,t)=>`<label class="meta">${t}<input type="number" min="0" step="any" data-pref="${k}" value="${esc(c[k])}"></label>`;
- return '<div class="bar" style="justify-content:flex-end"><button data-layout="taken">Positie veranderen</button></div><div class="grid">'+agenda()+box('Takenlijst',`<div class="bar"><input id="quick" placeholder="Nieuwe taak, druk op Enter" aria-label="Nieuwe taak"></div><div class="bar">${f('sort',[['date','Op deadline'],['prio','Op prioriteit']])}${f('vak',[['all','Alle vakken'],['','Geen vak'],...vakOptions()])}${f('state',[['all','Alle statussen'],['open','Open'],['done','Afgewerkt']])}<label><input type="checkbox" id="f-hide" ${flt.hide?'checked':''}> Afgewerkte verbergen</label></div>${l.map(t=>row(t,true)).join('')||'<p class="empty">Geen taken gevonden.</p>'}`)
+ return '<div class="bar" style="justify-content:flex-end"><button data-layout="taken">Positie veranderen</button></div><div class="grid">'+agenda()+`<section><header><h2>Takenlijst</h2><button class="main" data-add="deadline">+ Nieuwe taak</button></header><div class="bar" style="justify-content:space-between">${seg('sort',[['date','Op deadline','📅'],['prio','Op prioriteit','❗']])}${seg('state',[['all','Alle taken','☰'],['open','Open taken','○'],['done','Afgewerkte taken','✓']])}<div class="seg"><button data-f="hide" title="Afgewerkte verbergen" aria-label="Afgewerkte verbergen" aria-pressed="${flt.hide}">🙈</button></div></div><div class="bar">${[['all','Alle vakken'],['','Geen vak'],...vakOptions()].map(([k,n])=>`<button class="chip" data-f="vak" data-v="${esc(k)}" aria-pressed="${flt.vak===k}">${items[k]?`<i style="background:${esc(items[k].color)}"></i>`:''}${esc(n)}</button>`).join('')}</div>${l.map(t=>row(t,true)).join('')||'<p class="empty">Geen taken gevonden.</p>'}</section>`
  +box('Automatische planning',num('hours','Uren studeren per dag')+`<label><input type="checkbox" data-pref="weekend" ${c.weekend?'checked':''}> Ook in het weekend</label>`+autoPlan())
  +box('Herinneringen',num('warn','Taken: dagen op voorhand')+num('exam','Toetsen en examens: dagen op voorhand'))+'</div>';
 }
@@ -445,6 +474,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{if(e.target.id==='from')from=e.target.value;if(e.target.id==='to')to=e.target.value;if(e.target.id==='url'){urlDraft=e.target.value;$('#urlbtn').hidden=!urlDraft.trim()}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-w]'),id=vakId();if(b&&id)save(id,{...items[id],[b.dataset.w]:b.dataset.v})});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;const{f,v}=b.dataset;flt[f]=f==='hide'?!flt.hide:v;render()});
 document.addEventListener('keydown',e=>{if(e.target.id==='quick'&&e.key==='Enter'&&e.target.value.trim()){save('i'+Date.now().toString(36),{type:'deadline',title:e.target.value.trim(),vak:flt.vak==='all'||flt.vak.startsWith('t:')?'':flt.vak,course:flt.vak.startsWith('t:')?flt.vak.slice(2):'',date:'',mins:60,prio:'normaal',kind:'Taak'});$('#quick').focus()}});
 $('#q').oninput=search;
 document.addEventListener('click',e=>{if(e.target.closest('[data-hit]')){$('#q').value='';search()}});
