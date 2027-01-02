@@ -129,6 +129,10 @@ section{padding:14px}
 dialog,dialog.wide,#news,#extpop,#auth{width:100%;max-width:100%;margin:auto 0 0;border-radius:22px 22px 0 0;max-height:90dvh;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}
 #login-page,#account-page{margin:0;border:0;background:none;padding:16px}
 }
+.ptext{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}.ptext:empty{display:none}#pop{width:min(560px,94vw)}
+#popedit label input[type=checkbox]{width:auto;margin-right:6px}.pbtn{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);padding:8px 0}.pbtn input:not([type=checkbox]),.pbtn select{flex:1 1 180px;width:auto}.pbtn label{margin:0}
+#ad-pops .row{flex-wrap:wrap}
+@media(max-width:700px){#pop,#popedit{width:100%;max-width:100%;margin:auto 0 0}}
 </style>
 </head>
 <body>
@@ -158,11 +162,19 @@ dialog,dialog.wide,#news,#extpop,#auth{width:100%;max-width:100%;margin:auto 0 0
 <div class="nums" id="ad-stats"></div>
 <h2>Mededeling voor iedereen</h2><input id="ad-banner" maxlength="200" aria-label="Mededeling" placeholder="Bijvoorbeeld: zondag onderhoud">
 <div class="bar"><button class="main" data-ad="publish">Tonen</button><button data-ad="unpublish">Weghalen</button></div>
+<h2>Pop-ups</h2><div class="bar"><button class="main" data-pop="new">+ Nieuwe pop-up</button></div><div id="ad-pops"></div>
 <h2>Testen</h2><div class="bar"><button data-ad="testext">Extensiemelding</button><button data-ad="testnews">Nieuws-pop-up</button><button data-ad="preview">Bekijk als gewone gebruiker</button></div>
 <h2>Gebruikers</h2><div class="bar"><input id="ad-q" type="search" placeholder="Zoek op e-mailadres" aria-label="Zoek gebruiker"><button data-ad="refresh">Vernieuwen</button><button data-ad="csv">Exporteer CSV</button></div><div id="ad-users"></div>
 <p class="au-msg" role="alert"></p></div>
 <button id="unpreview" class="main" hidden>Terug naar admin</button>
-<dialog id="news" aria-labelledby="news-title"><div class="head"><h2 id="news-title">Nieuws</h2><button class="x" data-shut aria-label="Sluiten">&times;</button></div><div id="newslist"></div></dialog>
+<dialog id="news" aria-labelledby="news-title"><div class="head"><h2 id="news-title">Nieuws</h2><button class="x" data-shut aria-label="Sluiten">&times;</button></div><div class="ptext" id="news-intro"></div><div id="newslist"></div><div class="foot" id="news-foot"></div></dialog>
+<dialog id="pop"></dialog>
+<dialog id="popedit" class="wide" aria-label="Pop-up bewerken"><form id="pe-form"><h2>Pop-up bewerken</h2>
+<label>Titel<input id="pe-title" maxlength="100" required></label><label>Tekst<textarea id="pe-text" rows="5" maxlength="3000"></textarea></label>
+<label>Extra tekst (voor de knop "Extra tekst tonen")<textarea id="pe-extra" rows="3" maxlength="3000"></textarea></label>
+<div id="pe-custom"><label><input type="checkbox" id="pe-active"> Aan voor iedereen</label><label><input type="checkbox" id="pe-every"> Bij elk bezoek opnieuw tonen</label></div>
+<h3>Knoppen</h3><div id="pe-buttons"></div><button type="button" data-pop="addbtn">+ Knop</button>
+<p class="au-msg" id="pe-msg" role="alert"></p><div class="foot"><button type="button" data-shut>Annuleren</button><button type="button" data-pop="preview">Voorbeeld</button><button class="main">Opslaan</button></div></form></dialog>
 <dialog id="newsedit" aria-labelledby="ne-title"><form id="ne-form"><h2 id="ne-title">Nieuws toevoegen</h2>
 <label>Titel<input id="ne-head" maxlength="120" required></label><label>Gepubliceerd door<input id="ne-by" maxlength="60" required></label><label>Bericht<textarea id="ne-text" maxlength="5000" required></textarea></label>
 <p class="au-msg" id="ne-msg" role="alert"></p><div class="foot"><button type="button" data-shut>Annuleren</button><button class="main" id="ne-send">Publiceren</button></div></form></dialog>
@@ -175,6 +187,7 @@ dialog,dialog.wide,#news,#extpop,#auth{width:100%;max-width:100%;margin:auto 0 0
 <div class="bar"><button class="main" value="ok">Bewaren</button><button type="button" id="cancel">Annuleren</button></div></form></dialog>
 <button class="main fab" data-add="deadline">+ Taak</button>
 <dialog id="set"></dialog>
+<dialog id="err"></dialog>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -616,7 +629,7 @@ function showPage(){
  document.body.classList.toggle('sub',login||account||admin);
  auMsg('');
  if(account)accountPage();
- if(admin)loadUsers();
+ if(admin){loadUsers();popList()}
  if(login||account||admin)scrollTo(0,0);else render();
 }
 addEventListener('hashchange',showPage);
@@ -730,8 +743,92 @@ function maybeNews(){
  newsList();$('#news').showModal();
 }
 $('#news').addEventListener('close',()=>{if(news.length)flag('newsSeen',news[0].created)});
-setTimeout(()=>setInterval(maybeNews,1000),3500);
-$('#perksbtn').onclick=e=>{const p=$('#perks');p.hidden=!p.hidden;e.target.setAttribute('aria-expanded',!p.hidden)};
+setTimeout(()=>setInterval(()=>{maybePopup();maybeNews()},1000),3500);
+const ACTIONS={close:'Sluiten',link:'Link openen',download:'Extensie downloaden',more:'Extra tekst tonen',news:'Nieuws openen',login:'Naar inloggen'};
+const BUILTIN={
+ extension:{name:'Extensiemelding',title:'De extensie is niet actief',text:'Met Toledo Organizer komen je vakken en deadlines uit Toledo vanzelf op deze site.\n\nNa het downloaden pak je de zip uit en laad je de map via chrome://extensions (ontwikkelaarsmodus, "Uitgepakte extensie laden").',extra:'• Koppel je Toledo-vakken aan de vakken op deze site.\n• Deadlines en toetsen uit Toledo verschijnen bij je taken.\n• Taken en lessen worden uitgewisseld.\n• Orden je Toledo-vakken in eigen groepen.\n• Krijg een netter overzicht op je vakpagina\'s.',buttons:[{label:'Voordelen',act:'more'},{label:'Download',act:'download',main:true}]},
+ news:{name:'Nieuws',title:'Nieuws',text:'',extra:'',buttons:[]},
+ error:{name:'Geen verbinding met de extensie',title:'Geen verbinding met de extensie',text:'Deze actie heeft Toledo Organizer nodig. Controleer in chrome://extensions of de extensie aan staat, ververs deze pagina en probeer opnieuw.',extra:'',buttons:[{label:'Sluiten',act:'close',main:true}]}
+};
+let popups={},editing=null;
+const popData=id=>({...BUILTIN[id],...popups[id]});
+const popButtons=l=>(l||[]).map(b=>`<button type="button" class="${b.main?'main':''}" data-pact="${esc(b.act)}" data-purl="${esc(b.url||'')}">${esc(b.label)}</button>`).join('');
+const popBody=p=>`<div class="ptext">${esc(p.text)}</div><div class="ptext more" hidden>${esc(p.extra)}</div><div class="foot">${popButtons(p.buttons)}</div>`;
+const popHead=t=>`<div class="head"><h2>${esc(t)}</h2><button type="button" class="x" data-shut aria-label="Sluiten">&times;</button></div>`;
+function paintPopups(){
+ $('#extpop').innerHTML=popHead(popData('extension').title)+popBody(popData('extension'));
+ $('#err').innerHTML=popHead(popData('error').title)+popBody(popData('error'));
+ const n=popData('news');$('#news-title').textContent=n.title;$('#news-intro').textContent=n.text;
+ $('#news-foot').innerHTML=popButtons(n.buttons);
+}
+function showPop(id,p){$('#pop').dataset.pid=id;$('#pop').innerHTML=popHead(p.title)+popBody(p);$('#pop').showModal()}
+const custom=()=>Object.entries(popups).filter(([id])=>!BUILTIN[id]).sort((a,b)=>b[1].updated-a[1].updated);
+const seenStore=p=>p.every?sessionStorage:localStorage;
+function maybePopup(){
+ if(!ready||$('#home-page').hidden||document.querySelector('dialog[open]'))return;
+ for(const[id,p]of custom()){
+  let seen;try{seen=seenStore(p).getItem('pop-'+id)}catch(e){}
+  if(!p.active||seen===String(p.updated))continue;
+  try{seenStore(p).setItem('pop-'+id,p.updated)}catch(e){}
+  return showPop(id,p);
+ }
+}
+function popList(){
+ const row=(id,title,meta,btns)=>`<div class="row"><div class="body"><b>${esc(title)}</b><div class="meta">${meta}</div></div><div>${['edit:Bewerken','view:Voorbeeld',...btns].map(x=>{const[op,l]=x.split(':');return `<button data-pop="${op}" data-pid="${esc(id)}">${l}</button>`}).join(' ')}</div></div>`;
+ $('#ad-pops').innerHTML=custom().map(([id,p])=>row(id,p.title,p.active?'Staat aan':'Staat uit',[p.active?'toggle:Uitzetten':'toggle:Aanzetten','del:Verwijderen'])).join('')+Object.entries(BUILTIN).map(([id,p])=>row(id,p.name,popups[id]?'Ingebouwd, aangepast':'Ingebouwd',popups[id]?['del:Standaard herstellen']:[])).join('');
+}
+function buttonRow(b={label:'',act:'close'}){
+ $('#pe-buttons').insertAdjacentHTML('beforeend',`<div class="pbtn"><input class="pl" maxlength="40" placeholder="Tekst op de knop" aria-label="Tekst op de knop" value="${esc(b.label)}"><select class="pa" aria-label="Actie">${Object.entries(ACTIONS).map(([k,v])=>`<option value="${k}" ${k===b.act?'selected':''}>${v}</option>`).join('')}</select><input class="pu" placeholder="https://… (bij Link openen)" aria-label="Link" value="${esc(b.url||'')}"><label><input type="checkbox" class="pm" ${b.main?'checked':''}> Opvallend</label><button type="button" data-pop="rm">Weg</button></div>`);
+}
+function readPop(){
+ return{title:$('#pe-title').value.trim(),text:$('#pe-text').value,extra:$('#pe-extra').value,every:$('#pe-every').checked,active:$('#pe-active').checked,
+  buttons:[...document.querySelectorAll('.pbtn')].map(r=>({label:r.querySelector('.pl').value.trim(),act:r.querySelector('.pa').value,url:r.querySelector('.pu').value.trim(),main:r.querySelector('.pm').checked})).filter(b=>b.label)};
+}
+function editPop(id){
+ editing=id;const p=id?popData(id):{title:'',text:'',extra:'',active:true,buttons:[{label:'Oké',act:'close',main:true}]};
+ $('#pe-form').reset();$('#pe-msg').textContent='';
+ $('#pe-title').value=p.title;$('#pe-text').value=p.text;$('#pe-extra').value=p.extra||'';$('#pe-every').checked=!!p.every;$('#pe-active').checked=p.active!==false;
+ $('#pe-custom').hidden=!!BUILTIN[id];$('#pe-buttons').innerHTML='';(p.buttons||[]).forEach(buttonRow);
+ $('#popedit').showModal();
+}
+document.addEventListener('click',async e=>{
+ const a=e.target.closest('[data-pact]');
+ if(a){
+  const{pact,purl}=a.dataset,dlg=a.closest('dialog');
+  if(pact==='more'){const m=dlg.querySelector('.more');if(m)m.hidden=!m.hidden;return}
+  dlg.close();
+  if(pact==='link'&&/^https?:\/\//i.test(purl))window.open(purl,'_blank','noopener');
+  if(pact==='download'){const l=document.createElement('a');l.href='toledo-organizer.zip';l.download='';l.click()}
+  if(pact==='news'){newsList();$('#news').showModal()}
+  if(pact==='login')location.hash='inloggen';
+  return;
+ }
+ const b=e.target.closest('[data-pop]');if(!b||!isAdmin)return;
+ const{pop,pid}=b.dataset,{F,db}=fb;
+ if(pop==='new')return editPop();
+ if(pop==='edit')return editPop(pid);
+ if(pop==='addbtn')return buttonRow();
+ if(pop==='rm')return b.closest('.pbtn').remove();
+ if(pop==='preview')return showPop('',readPop());
+ if(pop==='view'){
+  if(pid==='news'){newsList();return $('#news').showModal()}
+  return BUILTIN[pid]?$(pid==='error'?'#err':'#extpop').showModal():showPop(pid,popups[pid]);
+ }
+ try{
+  if(pop==='toggle')await F.setDoc(F.doc(db,'popups',pid),{...popups[pid],active:!popups[pid].active,updated:Date.now()});
+  if(pop==='del'&&confirm(BUILTIN[pid]?'Standaardtekst en knoppen herstellen?':'Deze pop-up verwijderen?'))await F.deleteDoc(F.doc(db,'popups',pid));
+ }catch(err){auMsg('Dat is niet gelukt ('+(err.code||err.message)+').')}
+});
+$('#pe-form').onsubmit=async e=>{
+ e.preventDefault();const p={...readPop(),updated:Date.now()},{F,db}=fb;
+ if(!p.title)return $('#pe-msg').textContent='Vul een titel in.';
+ if(p.buttons.some(b=>b.act==='link'&&!/^https?:\/\//i.test(b.url)))return $('#pe-msg').textContent='Een link moet met https:// beginnen.';
+ try{
+  const ref=editing?F.doc(db,'popups',editing):F.doc(F.collection(db,'popups'));
+  await F.setDoc(ref,p);$('#popedit').close();
+ }catch(err){$('#pe-msg').textContent='Opslaan is niet gelukt ('+(err.code||err.message)+').'}
+};
+paintPopups();
 $('#extpop').addEventListener('close',()=>{try{sessionStorage.setItem('extpop','weg')}catch(e){}});
 setTimeout(()=>{
  let closed;try{closed=sessionStorage.getItem('extpop')}catch(e){}
@@ -774,6 +871,7 @@ async function startCloud(){
    news=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>b.created-a.created);newsError='';newsList();
   },()=>{newsError='Het nieuws kon niet geladen worden.';newsList()});
   F.onSnapshot(F.doc(db,'site','config'),d=>{const t=d.data()?.banner||'';$('#banner').textContent=t;$('#banner').hidden=!t},()=>{});
+  F.onSnapshot(F.collection(db,'popups'),snap=>{popups=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()]));paintPopups();if(isAdmin)popList()},()=>{});
   fb={U,F,db,auth,logout:async()=>{
    const saved=await Promise.race([F.waitForPendingWrites(db).then(()=>true),new Promise(r=>setTimeout(()=>r(false),4000))]);
    if(!saved&&!confirm('Nog niet alles is bewaard in je account. Toch uitloggen?'))return;
