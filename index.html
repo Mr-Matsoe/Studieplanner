@@ -89,13 +89,16 @@ dialog::backdrop{background:#0004;-webkit-backdrop-filter:blur(5px);backdrop-fil
 .wide-btn{display:block;width:100%;margin-top:8px}.or{text-align:center;color:var(--soft);font-size:.86rem}.au-msg{color:var(--bad)}.au-msg:empty{display:none}
 body.sub .fab{display:none}
 .page label.check{display:flex;gap:8px;align-items:center}.check input{width:18px;height:18px}
+#banner{background:var(--card);border:2px solid var(--acc);border-radius:12px;padding:10px 14px;margin-bottom:12px;overflow-wrap:anywhere}#banner[hidden]{display:none}
+#admin-page{max-width:640px}#unpreview{position:fixed;left:16px;bottom:16px;z-index:6}#unpreview[hidden]{display:none}
 </style>
 </head>
 <body>
 <div class="wrap" id="home-page">
 <div class="top"><div><h1 id="sitetitle">Toledo 2.0</h1><div class="meta" id="status" role="status">Je gegevens worden geladen…</div></div>
-<span class="acct"><button id="newsbtn">Nieuws</button><button id="addnews" hidden>Nieuws toevoegen</button><button id="login">Inloggen</button><button id="gear" title="Accountinstellingen" aria-label="Accountinstellingen">&#9881;&#65038;</button></span></div>
+<span class="acct"><button id="newsbtn">Nieuws</button><button id="addnews" hidden>Nieuws toevoegen</button><button id="adminbtn" hidden>Beheer</button><button id="login">Inloggen</button><button id="gear" title="Accountinstellingen" aria-label="Accountinstellingen">&#9881;&#65038;</button></span></div>
 <div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><a class="btn" href="https://notebook.google.com/" target="_blank" rel="noopener">NotebookLM</a></div>
+<div id="banner" role="status" hidden></div>
 <div class="tools"><input id="q" type="search" placeholder="Zoek in vakken, taken, notities en websites" aria-label="Zoeken"><button id="impbtn">Vakken koppelen</button><button id="setbtn">Instellingen</button></div><div id="res"></div>
 <div class="meta" id="link"></div>
 <nav id="tabs"></nav>
@@ -113,6 +116,14 @@ body.sub .fab{display:none}
 <button class="wide-btn icon" id="au-reset">Wachtwoord vergeten?</button>
 <p class="au-msg" role="alert"></p></div>
 <div class="wrap page" id="account-page" hidden><p><a class="btn" href="#home">Terug</a></p><h1>Account</h1><div id="account"></div><div id="prefs"></div><p class="au-msg" role="alert"></p></div>
+<div class="wrap page" id="admin-page" hidden><p><a class="btn" href="#home">Terug</a></p><h1>Beheer</h1>
+<div class="nums" id="ad-stats"></div>
+<h2>Mededeling voor iedereen</h2><input id="ad-banner" maxlength="200" aria-label="Mededeling" placeholder="Bijvoorbeeld: zondag onderhoud">
+<div class="bar"><button class="main" data-ad="publish">Tonen</button><button data-ad="unpublish">Weghalen</button></div>
+<h2>Testen</h2><div class="bar"><button data-ad="testext">Extensiemelding</button><button data-ad="testnews">Nieuws-pop-up</button><button data-ad="preview">Bekijk als gewone gebruiker</button></div>
+<h2>Gebruikers</h2><div class="bar"><input id="ad-q" type="search" placeholder="Zoek op e-mailadres" aria-label="Zoek gebruiker"><button data-ad="refresh">Vernieuwen</button><button data-ad="csv">Exporteer CSV</button></div><div id="ad-users"></div>
+<p class="au-msg" role="alert"></p></div>
+<button id="unpreview" class="main" hidden>Terug naar admin</button>
 <dialog id="news" aria-labelledby="news-title"><div class="head"><h2 id="news-title">Nieuws</h2><button class="x" data-shut aria-label="Sluiten">&times;</button></div><div id="newslist"></div></dialog>
 <dialog id="newsedit" aria-labelledby="ne-title"><form id="ne-form"><h2 id="ne-title">Nieuws toevoegen</h2>
 <label>Titel<input id="ne-head" maxlength="120" required></label><label>Gepubliceerd door<input id="ne-by" maxlength="60" required></label><label>Bericht<textarea id="ne-text" maxlength="5000" required></textarea></label>
@@ -538,7 +549,7 @@ const ERRORS={
  'auth/operation-not-allowed':'Deze manier van inloggen staat nog uit in Firebase.',
  'auth/popup-blocked':'Je browser blokkeerde het inlogvenster. Sta pop-ups toe.',
  'auth/network-request-failed':'Geen verbinding. Controleer je internet.'};
-let fb=null;
+let fb=null,isAdmin=false;
 // ADMIN is een gewone Firebase-gebruiker met dit adres. Het wachtwoord staat alleen in Firebase, nooit in deze code.
 const ADMIN_EMAIL='admin@toledo-2.firebaseapp.com';
 const loginName=v=>v.trim().toLowerCase()==='admin'?ADMIN_EMAIL:v.trim();
@@ -561,13 +572,14 @@ function accountPage(){
  }).join('')+(have.includes('password')?'':`<form id="au-add"><label>E-mailadres<input name="email" type="email" value="${esc(user.email||'')}" required></label><label>Nieuw wachtwoord<input name="pw" type="password" autocomplete="new-password" minlength="6" required></label><button class="main wide-btn">Wachtwoord koppelen</button></form>`);
 }
 function showPage(){
- const login=location.hash==='#inloggen',account=location.hash==='#account';
+ const login=location.hash==='#inloggen',account=location.hash==='#account',admin=location.hash==='#admin'&&isAdmin;
  if(login&&fb?.auth.currentUser){location.replace('#home');return}
- $('#home-page').hidden=login||account;$('#login-page').hidden=!login;$('#account-page').hidden=!account;
- document.body.classList.toggle('sub',login||account);
+ $('#home-page').hidden=login||account||admin;$('#admin-page').hidden=!admin;$('#login-page').hidden=!login;$('#account-page').hidden=!account;
+ document.body.classList.toggle('sub',login||account||admin);
  auMsg('');
  if(account)accountPage();
- if(login||account)scrollTo(0,0);else render();
+ if(admin)loadUsers();
+ if(login||account||admin)scrollTo(0,0);else render();
 }
 addEventListener('hashchange',showPage);
 $('#login').onclick=()=>{
@@ -611,7 +623,7 @@ function wipe(){
 document.addEventListener('change',e=>{if(e.target.id==='opt-news')setCfg({newsPopup:e.target.checked})});
 showPage();
 
-let news=[],isAdmin=false,newsId=null,newsError='';
+let news=[],newsId=null,newsError='';
 const when=t=>new Date(t).toLocaleString('nl-BE',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function newsList(){
  $('#newslist').innerHTML=newsError?`<p class="au-msg">${newsError}</p>`:news.map(n=>`<article class="item"><h3>${esc(n.title)}</h3><div class="meta">Gepubliceerd ${n.by?'door '+esc(n.by)+' ':''}op ${when(n.created)}${n.edited?', aangepast op '+when(n.edited):''}</div><p>${esc(n.text)}</p>${isAdmin?`<button data-news-edit="${esc(n.id)}">Aanpassen</button> <button data-news-del="${esc(n.id)}">Verwijderen</button>`:''}</article>`).join('')||'<p class="empty">Er is nog geen nieuws.</p>';
@@ -624,9 +636,56 @@ function editNews(id){
  if(n){$('#ne-head').value=n.title;$('#ne-text').value=n.text}
  $('#newsedit').showModal();
 }
-function setAdmin(v){isAdmin=v;$('#sitetitle').textContent=v?'Toledo 2.0 - ADMIN':'Toledo 2.0';$('#addnews').hidden=!v;newsList()}
+function setAdmin(v){isAdmin=v;$('#adminbtn').hidden=!v;if(v&&location.hash==='#admin')setTimeout(showPage);$('#sitetitle').textContent=v?'Toledo 2.0 - ADMIN':'Toledo 2.0';$('#addnews').hidden=!v;newsList()}
 $('#newsbtn').onclick=()=>{newsList();$('#news').showModal()};
 $('#addnews').onclick=()=>editNews();
+let users=[],blocked=new Set();
+const datum=t=>t?new Date(t).toLocaleDateString('nl-BE'):'?';
+const found=()=>users.filter(u=>(u.email||'').toLowerCase().includes($('#ad-q').value.trim().toLowerCase()));
+function userList(){
+ const since=n=>users.filter(u=>u.last>Date.now()-n*864e5).length;
+ $('#ad-stats').innerHTML=[[users.length,'gebruikers'],[since(1),'actief (24 u)'],[since(7),'actief (7 d)'],[blocked.size,'geblokkeerd'],[news.length,'berichten']].map(([n,t])=>`<div><b>${n}</b>${t}</div>`).join('');
+ $('#ad-users').innerHTML=found().map(u=>`<div class="row"><div class="body"><b>${esc(u.email||u.id)}</b>${blocked.has(u.id)?' <span class="late">geblokkeerd</span>':''}<div class="meta">Sinds ${datum(u.created)}, laatst gezien ${datum(u.last)}, via ${u.provider==='google.com'?'Google':'wachtwoord'}
+${+u.vakken||0} vakken, ${+u.taken||0} taken, ${+u.notities||0} notities
+ID: ${esc(u.id)}</div></div><div>${u.id===fb.auth.currentUser.uid?'':`<button data-ad="block" data-id="${esc(u.id)}">${blocked.has(u.id)?'Deblokkeren':'Blokkeren'}</button> `}${u.email&&u.email!==ADMIN_EMAIL?`<button data-ad="reset" data-id="${esc(u.id)}">Wachtwoordmail</button>`:''}</div></div>`).join('')||'<p class="empty">Geen gebruikers gevonden.</p>';
+}
+async function loadUsers(){
+ const{F,db}=fb;
+ try{
+  const[a,b]=await Promise.all([F.getDocs(F.collection(db,'profiles')),F.getDocs(F.collection(db,'blocked'))]);
+  users=a.docs.map(d=>({...d.data(),id:d.id})).sort((x,y)=>y.last-x.last);blocked=new Set(b.docs.map(d=>d.id));userList();
+ }catch(e){auMsg('Gebruikers laden is niet gelukt ('+(e.code||e.message)+'). Zijn de nieuwe regels gepubliceerd?')}
+}
+$('#adminbtn').onclick=()=>{location.hash='admin'};
+$('#ad-q').oninput=userList;
+$('#unpreview').onclick=()=>{$('#unpreview').hidden=true;setAdmin(true)};
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-ad]');if(!b||!isAdmin)return;
+ const{ad,id}=b.dataset,{F,db}=fb;auMsg('');
+ try{
+  if(ad==='publish'||ad==='unpublish'){
+   const text=ad==='publish'?$('#ad-banner').value.trim():'';
+   await F.setDoc(F.doc(db,'site','config'),{banner:text});if(!text)$('#ad-banner').value='';
+   auMsg(text?'De mededeling staat online.':'De mededeling is weg.');
+  }
+  if(ad==='testext')$('#extpop').showModal();
+  if(ad==='testnews'){newsList();$('#news').showModal()}
+  if(ad==='preview'){setAdmin(false);$('#unpreview').hidden=false;location.hash='home'}
+  if(ad==='refresh')await loadUsers();
+  if(ad==='block'){
+   const ref=F.doc(db,'blocked',id);
+   if(blocked.has(id))await F.deleteDoc(ref);
+   else if(confirm('Deze gebruiker blokkeren? Die kan dan niet meer bij zijn account.'))await F.setDoc(ref,{at:Date.now()});
+   await loadUsers();
+  }
+  if(ad==='reset'){const u=users.find(x=>x.id===id);if(confirm('Wachtwoordmail sturen naar '+u.email+'?')){await fb.U.sendPasswordResetEmail(fb.auth,u.email);auMsg('Verstuurd.')}}
+  if(ad==='csv'){
+   const cell=v=>'"'+String(v??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+   const rows=[['e-mail','sinds','laatst gezien','vakken','taken','notities','geblokkeerd'],...found().map(u=>[u.email,datum(u.created),datum(u.last),u.vakken,u.taken,u.notities,blocked.has(u.id)?'ja':'nee'])];
+   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\n')],{type:'text/csv'}));a.download='gebruikers.csv';a.click();
+  }
+ }catch(err){auMsg('Dat is niet gelukt ('+(err.code||err.message)+').')}
+});
 function maybeNews(){
  if(!ready||!news.length||cfg().newsPopup===false||$('#home-page').hidden||document.querySelector('dialog[open]'))return;
  if(news[0].created<=Number(flag('newsSeen')||0))return;
@@ -676,6 +735,7 @@ async function startCloud(){
   F.onSnapshot(F.collection(db,'news'),snap=>{
    news=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>b.created-a.created);newsError='';newsList();
   },()=>{newsError='Het nieuws kon niet geladen worden.';newsList()});
+  F.onSnapshot(F.doc(db,'site','config'),d=>{const t=d.data()?.banner||'';$('#banner').textContent=t;$('#banner').hidden=!t},()=>{});
   fb={U,F,db,auth,logout:async()=>{
    const saved=await Promise.race([F.waitForPendingWrites(db).then(()=>true),new Promise(r=>setTimeout(()=>r(false),4000))]);
    if(!saved&&!confirm('Nog niet alles is bewaard in je account. Toch uitloggen?'))return;
@@ -689,6 +749,8 @@ async function startCloud(){
     showPage();return;
    }
    btn.textContent='Uitloggen';flag('plannerPaused',null);
+   let profiled=false;
+   F.getDoc(F.doc(db,'blocked',user.uid)).then(d=>{if(d.exists()){alert('Dit account is geblokkeerd door een beheerder.');U.signOut(auth)}},()=>{});
    F.getDoc(F.doc(db,'admins',user.uid)).then(d=>setAdmin(d.exists()),()=>setAdmin(false));
    showPage();
    cloudUid=user.uid;fresh=false;ready=false;flag('plannerCloud','1');status('Je account wordt geladen…');
@@ -706,6 +768,10 @@ async function startCloud(){
      flag('migrated-'+user.uid,'1');
      let old={};try{old=JSON.parse(flag('planner'))||{}}catch(e){}
      Object.entries(old).forEach(([k,v])=>{if(!items[k])save(k,v)});
+    }
+    if(server&&!profiled){
+     profiled=true;
+     F.setDoc(F.doc(db,'profiles',user.uid),{email:user.email||'',provider:user.providerData[0]?.providerId||'',created:Date.parse(user.metadata?.creationTime)||Date.now(),last:Date.now(),vakken:all('vak').length,taken:all('deadline').length,notities:all('note').length}).catch(()=>{});
     }
     status(server?'Ingelogd: je gegevens worden gesynchroniseerd.':'Offline: wijzigingen worden later gesynchroniseerd.');
     if(changed&&!$('#dlg').open)render();
