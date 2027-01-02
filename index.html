@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="studieplanner-sync" content="1">
-<title>Toledo 2.0</title>
-<link rel="icon" type="image/png" href="./favicon.png">
+<title>Studieplanner</title>
 <meta name="claude:search" content="Een studieplanner in widgets. Per vak hou je deadlines, notities, een planning en websites bij, met een overzicht op de startpagina.">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet">
 <style>
@@ -62,9 +61,9 @@ dialog label{display:block;margin:10px 0}
 </head>
 <body>
 <div class="wrap">
-<h1>Toledo 2.0</h1>
+<h1>Studieplanner</h1>
 <div class="meta" id="status" role="status">Je gegevens worden geladen…</div>
-<div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><a class="btn" href="https://notebook.google.com/" target="_blank" rel="noopener">NotebookLM</a><button id="setbtn">Instellingen</button></div>
+<div class="bar" style="margin-top:12px"><a class="btn main" href="https://toledo.kuleuven.be/portal/#/" target="_blank" rel="noopener">Toledo openen</a><a class="btn" href="https://notebook.google.com/" target="_blank" rel="noopener">NotebookLM</a><button id="impbtn">Vakken importeren</button><button id="setbtn">Instellingen</button></div>
 <input id="q" type="search" placeholder="Zoek in vakken, taken, notities en websites" aria-label="Zoeken"><div id="res"></div>
 <div class="meta" id="link"></div>
 <nav id="tabs"></nav>
@@ -98,11 +97,12 @@ function edit(type,id,preset={}){
  if(type==='deadline'&&!id)preset={vak:vakId(),mins:60,...preset};
  const old=items[id]||preset,[name,fields]=FORMS[type];
  $('#dtitle').textContent=name+(id?' aanpassen':' toevoegen');
- $('#fields').innerHTML=fields.map(([k,l,t])=>`<label>${l}${t==='vak'||t?.includes(',')?select(k,t==='vak'?[['','Geen vak'],...vakList()]:t.split(',').map(x=>[x,x]),old[k]):t==='area'?`<textarea name="${k}" rows="4">${esc(old[k])}</textarea>`:`<input name="${k}" type="${t||'text'}" value="${esc(old[k])}" ${k==='title'||k==='url'||(k==='date'&&type!=='deadline')?'required':''}>`}</label>`).join('');
+ $('#fields').innerHTML=fields.map(([k,l,t])=>`<label>${l}${t==='vak'||t?.includes(',')?select(k,t==='vak'?[['','Geen vak'],...vakOptions()]:t.split(',').map(x=>[x,x]),old[k]):t==='area'?`<textarea name="${k}" rows="4">${esc(old[k])}</textarea>`:`<input name="${k}" type="${t||'text'}" value="${esc(old[k])}" ${k==='title'||k==='url'||(k==='date'&&type!=='deadline')?'required':''}>`}</label>`).join('');
  $('#form').onsubmit=()=>{
   const data=Object.fromEntries(new FormData($('#form')));
   if(type==='link'&&!/^https?:\/\//i.test(data.url))data.url='https://'+data.url;
   const key=id||'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  if(data.vak?.startsWith('t:'))data.vak=importVak(data.vak.slice(2));
   save(key,{...items[id],type,vak:items[id]?.vak??vakId(),color:items[id]?.color??COLORS[all('vak').length%6],...data});
   if(type==='link')urlDraft='';
   if(type==='vak'&&!id)location.hash='vak-'+key;
@@ -219,6 +219,21 @@ function settings(){
 $('#setbtn').onclick=()=>{if(ready){settings();$('#set').showModal()}};
 
 const vakList=()=>Object.entries(items).filter(([,i])=>i.type==='vak').map(([k,i])=>[k,i.title]);
+const toImport=()=>(items.extcourses?.list||[]).filter(t=>!vakList().some(v=>v[1]===t));
+const vakOptions=()=>[...vakList(),...toImport().map(t=>['t:'+t,t+' (Toledo)'])];
+const newId=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const PALETTE=[...COLORS,'#c2491d','#0d7a55','#8a2f4f','#2f5d8a','#7a6a12','#54606e'];
+function importVak(title){
+ let id=vakList().find(v=>v[1]===title)?.[0];
+ if(!id){id=newId();save(id,{type:'vak',title,color:PALETTE[Math.floor(Math.random()*PALETTE.length)]})}
+ tasks().filter(t=>t.course===title&&!items[t.vak]).forEach(({id:k})=>save(k,{...items[k],vak:id}));
+ return id;
+}
+function importDialog(){
+ const l=toImport();
+ $('#set').innerHTML=`<h2>Vakken importeren</h2>${l.map(t=>`<div class="row"><div class="body">${esc(t)}</div><button data-import="${esc(t)}">Importeren</button></div>`).join('')||'<p class="empty">Geen nieuwe vakken gevonden. Open eerst de startpagina van Toledo met de extensie en ververs dan deze pagina.</p>'}<p>${l.length?'<button class="main" data-importall>Alles importeren</button> ':''}<button data-close>Klaar</button></p>`;
+}
+$('#impbtn').onclick=()=>{if(ready){importDialog();$('#set').showModal()}};
 const select=(name,opts,val)=>`<select name="${name}" id="${name}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${v===(val??'')?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
 const RANK={laag:0,normaal:1,hoog:2,dringend:3};
 const tasks=()=>Object.entries(items).filter(([,i])=>i.type==='deadline').map(([id,i])=>({...i,id}));
@@ -251,11 +266,11 @@ function autoPlan(){
 }
 function taskPage(){
  const c=prefs();
- const l=tasks().filter(t=>(flt.vak==='all'||(t.vak||'')===flt.vak)&&(flt.state==='all'||(flt.state==='done')===!!t.done)&&!(flt.hide&&t.done))
+ const l=tasks().filter(t=>(flt.vak==='all'||(flt.vak.startsWith('t:')?t.course===flt.vak.slice(2):(items[t.vak]?t.vak:'')===flt.vak))&&(flt.state==='all'||(flt.state==='done')===!!t.done)&&!(flt.hide&&t.done))
   .sort((a,b)=>!!a.done-!!b.done||(flt.sort==='prio'?(RANK[b.prio]??1)-(RANK[a.prio]??1):0)||byDate(a,b));
  const f=(k,o)=>select('f-'+k,o,flt[k]);
  const num=(k,t)=>`<label class="meta">${t}<input type="number" min="0" step="any" data-pref="${k}" value="${esc(c[k])}"></label>`;
- return '<div class="grid">'+agenda()+box('Takenlijst',`<div class="bar"><input id="quick" placeholder="Nieuwe taak, druk op Enter" aria-label="Nieuwe taak"></div><div class="bar">${f('sort',[['date','Op deadline'],['prio','Op prioriteit']])}${f('vak',[['all','Alle vakken'],['','Geen vak'],...vakList()])}${f('state',[['all','Alle statussen'],['open','Open'],['done','Afgewerkt']])}<label><input type="checkbox" id="f-hide" ${flt.hide?'checked':''}> Afgewerkte verbergen</label></div>${l.map(t=>row(t,true)).join('')||'<p class="empty">Geen taken gevonden.</p>'}`)
+ return '<div class="grid">'+agenda()+box('Takenlijst',`<div class="bar"><input id="quick" placeholder="Nieuwe taak, druk op Enter" aria-label="Nieuwe taak"></div><div class="bar">${f('sort',[['date','Op deadline'],['prio','Op prioriteit']])}${f('vak',[['all','Alle vakken'],['','Geen vak'],...vakOptions()])}${f('state',[['all','Alle statussen'],['open','Open'],['done','Afgewerkt']])}<label><input type="checkbox" id="f-hide" ${flt.hide?'checked':''}> Afgewerkte verbergen</label></div>${l.map(t=>row(t,true)).join('')||'<p class="empty">Geen taken gevonden.</p>'}`)
  +box('Automatische planning',num('hours','Uren studeren per dag')+`<label><input type="checkbox" data-pref="weekend" ${c.weekend?'checked':''}> Ook in het weekend</label>`+autoPlan())
  +box('Herinneringen',num('warn','Taken: dagen op voorhand')+num('exam','Toetsen en examens: dagen op voorhand'))+'</div>';
 }
@@ -304,6 +319,8 @@ document.addEventListener('click',e=>{
  else if('city' in b.dataset){$('#dtitle').textContent='Plaats voor het weer';$('#fields').innerHTML=`<label>Gemeente of stad<input name="city" required value="${esc(cfg().city)}"></label>`;$('#form').onsubmit=()=>setCfg({city:new FormData($('#form')).get('city')});$('#dlg').showModal()}
  else if('go' in b.dataset)window.open('https://www.google.com/maps/dir/?api=1&travelmode=transit&origin='+encodeURIComponent(from)+'&destination='+encodeURIComponent(to),'_blank','noopener');
  else if(b.dataset.dup){const t=items[b.dataset.dup];save('i'+Date.now().toString(36),{...t,title:t.title+' (kopie)',done:false})}
+ else if(b.dataset.import){importVak(b.dataset.import);importDialog()}
+ else if('importall' in b.dataset){toImport().forEach(importVak);importDialog()}
  else if(add)edit(add);
  else if(ed)edit(items[ed].type,ed);
  else if(b.id==='urlbtn')edit('link','',{url:urlDraft.trim()});
@@ -315,7 +332,7 @@ document.addEventListener('click',e=>{
  }
 });
 document.addEventListener('input',e=>{if(e.target.id==='from')from=e.target.value;if(e.target.id==='to')to=e.target.value;if(e.target.id==='url'){urlDraft=e.target.value;$('#urlbtn').hidden=!urlDraft.trim()}});
-document.addEventListener('keydown',e=>{if(e.target.id==='quick'&&e.key==='Enter'&&e.target.value.trim()){save('i'+Date.now().toString(36),{type:'deadline',title:e.target.value.trim(),vak:flt.vak==='all'?'':flt.vak,date:'',mins:60,prio:'normaal',kind:'Taak'});$('#quick').focus()}});
+document.addEventListener('keydown',e=>{if(e.target.id==='quick'&&e.key==='Enter'&&e.target.value.trim()){save('i'+Date.now().toString(36),{type:'deadline',title:e.target.value.trim(),vak:flt.vak==='all'||flt.vak.startsWith('t:')?'':flt.vak,course:flt.vak.startsWith('t:')?flt.vak.slice(2):'',date:'',mins:60,prio:'normaal',kind:'Taak'});$('#quick').focus()}});
 $('#q').oninput=search;
 document.addEventListener('click',e=>{if(e.target.closest('[data-hit]')){$('#q').value='';search()}});
 document.addEventListener('change',e=>{const t=e.target,v=t.type==='checkbox'?t.checked:t.value;if(t.id.startsWith('f-')){flt[t.id.slice(2)]=v;render()}if(t.dataset.color)setCfg({custom:{...cfg().custom,[t.dataset.color]:v}});if(t.dataset.pref)setCfg({[t.dataset.pref]:v})});
@@ -324,7 +341,7 @@ addEventListener('hashchange',()=>{armed='';urlDraft='';render()});
 
 function local(){
  try{items=JSON.parse(localStorage.getItem('planner'))||{}}catch(e){}
- ready=true;status('Voor en door studenten. - We know what you want!');render();sync();
+ ready=true;status('Je gegevens worden alleen in deze browser bewaard.');render();sync();
 }
 (async()=>{
  if(!window.claude?.use)return local();
