@@ -926,6 +926,19 @@ document.addEventListener('click',async e=>{
   try{await fb.F.setDoc(fb.F.doc(fb.db,'site','extras'),{quotes,badges});$('#xed').close()}catch(err){$('#xm').textContent='Opslaan is niet gelukt ('+(err.code||err.message)+').'}
  }
 });
+$('#admin-page').insertAdjacentHTML('afterbegin','<p><button data-wipe-news>Nieuwsgeschiedenis wissen</button></p>');
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-wipe-news]');if(!b||!isAdmin)return;
+ if(!news.length)return auMsg('Er is geen nieuws om te wissen.');
+ if(!confirm('Alle '+news.length+' nieuwsberichten voor iedereen verwijderen? Dit kan je niet ongedaan maken.'))return;
+ b.disabled=true;auMsg('Bezig met wissen…');
+ try{
+  const{F,db}=fb,ids=news.map(n=>n.id);
+  for(let i=0;i<ids.length;i+=400){const batch=F.writeBatch(db);ids.slice(i,i+400).forEach(id=>batch.delete(F.doc(db,'news',id)));await batch.commit()}
+  auMsg('De nieuwsgeschiedenis is gewist.');
+ }catch(err){auMsg('Wissen is niet gelukt ('+(err.code||err.message)+').')}
+ b.disabled=false;
+});
 $('#admin-page').insertAdjacentHTML('afterbegin','<p><button class="main" data-x="edit">Quotes en badges beheren</button></p>');
 const wait=setInterval(()=>{if(!fb)return;clearInterval(wait);fb.F.onSnapshot(fb.F.doc(fb.db,'site','extras'),s=>{cfgX={...DEF,...s.data()};if(!$('#home-page').hidden&&!$('#dlg').open)render()},()=>{})},500);
 render();
